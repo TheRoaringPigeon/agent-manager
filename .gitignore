@@ -3,6 +3,9 @@
 *.HEIC
 /reference/
 
+# Code review reports: may describe security holes
+/.agents/reviews/
+
 # Dependencies and build output
 node_modules/
 dist/
