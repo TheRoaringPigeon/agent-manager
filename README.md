@@ -2,7 +2,20 @@
 
 A Windows desktop app for watching and controlling all your Claude Code sessions from one window.
 
-**Status:** early planning. There is nothing to run yet.
+**Status:** early. The live board works, but it is view only for now.
+
+## Run it
+
+Needs Windows, Node.js and the native Claude Code install (`claude.exe`).
+
+    npm install
+    npm start
+
+Other commands:
+
+- `npm run dev`: run with live reload
+- `npm run demo`: run with invented sessions
+- `npm run typecheck`, `npm test`, `npm run test:window`: checks
 
 ## What it will do
 
