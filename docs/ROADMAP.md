@@ -11,10 +11,10 @@ Tick an item only once it is verified working.
 
 ## 2. Prove the risky parts
 If this phase fails, revisit the stack before building more.
-- [ ] Type into `claude attach` inside an Electron window
-- [ ] Tell "Needs you" and "Done" apart reliably
-- [ ] Find where subagent activity can be read
-- [ ] Confirm sessions keep running when the app closes
+- [x] Type into `claude attach` inside an Electron window
+- [x] Tell "Needs you" and "Done" apart reliably
+- [x] Find where subagent activity can be read
+- [x] Confirm sessions keep running when the app closes
 
 ## 3. Read-only board
 - [ ] Session list with live updates
