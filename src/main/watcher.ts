@@ -1,8 +1,10 @@
-import type { Snapshot } from '../shared/sessions'
+import type { Session, Snapshot } from '../shared/sessions'
 
 /** Re-reads the session list on a timer and reports it when something changed. */
 export class SessionWatcher {
   latest: Snapshot | null = null
+  /** From the last good read, because the board keeps showing them while reads fail. */
+  sessions: Session[] = []
   /** Set only while waiting between reads. */
   private timer: NodeJS.Timeout | undefined
   private stopped = true
@@ -38,6 +40,7 @@ export class SessionWatcher {
     this.timer = undefined
     const next = await this.read()
     if (this.stopped) return
+    if (next.ok) this.sessions = next.sessions
     if (JSON.stringify(next) !== JSON.stringify(this.latest)) {
       this.latest = next
       this.onChange(next)

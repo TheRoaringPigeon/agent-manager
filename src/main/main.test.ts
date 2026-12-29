@@ -3,9 +3,17 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '../shared/sessions'
-import { failureDetail, findClaude } from './claude'
+import { claudeBackend, failureDetail, findClaude } from './claude'
 import { parseSessions } from './parse'
 import { SessionWatcher } from './watcher'
+
+// `promisify(execFile)` returns a promise that also has the child process on it.
+const execFile = vi.hoisted(() => vi.fn())
+vi.mock('node:child_process', () => ({
+  execFile: Object.assign(() => {}, {
+    [Symbol.for('nodejs.util.promisify.custom')]: (...args: unknown[]) => Object.assign(execFile(...args), { child: {} })
+  })
+}))
 
 const base = { sessionId: 's', cwd: 'C:\\dev\\app', name: 'n' }
 const stateOf = (raw: object) => parseSessions(JSON.stringify([{ ...base, ...raw }]))[0]?.state
@@ -34,15 +42,24 @@ describe('parseSessions', () => {
       status: 'waiting', state: 'blocked', waitingFor: 'permission prompt'
     }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: 'abc12345', state: 'blocked', waitingFor: 'permission prompt', startedAt: 1_700_000_000_000
+      ...base, id: 'abc12345', state: 'blocked', live: true, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000
     }])
   })
 
   it('reads a terminal session, which has no id', () => {
     const raw = { ...base, kind: 'interactive', startedAt: 1_700_000_000_000, status: 'busy' }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: null, state: 'working', waitingFor: null, startedAt: 1_700_000_000_000
+      ...base, id: null, state: 'working', live: true, waitingFor: null, startedAt: 1_700_000_000_000
     }])
+  })
+
+  it('tells a session whose process ended from one that is just starting', () => {
+    const live = (raw: object) => parseSessions(JSON.stringify([{ ...base, ...raw }]))[0]?.live
+    expect(live({ state: 'done', status: 'idle' })).toBe(true)
+    expect(live({ state: 'done' })).toBe(false)
+    expect(live({ state: 'stopped' })).toBe(false)
+    expect(live({ state: 'working' })).toBe(true)
+    expect(live({ state: 'blocked' })).toBe(true)
   })
 
   it('keeps sessions with a new or missing state', () => {
@@ -86,6 +103,47 @@ describe('findClaude', () => {
   })
 })
 
+describe('claudeBackend', () => {
+  let root: string
+  let exe: string
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'agent-manager-'))
+    exe = join(root, 'claude.exe')
+    writeFileSync(exe, '')
+    vi.stubEnv('PATH', root)
+    execFile.mockReset()
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('attaches to a session by id', () => {
+    expect(claudeBackend.attachCommand('a1b2c3d4')).toEqual({ file: exe, args: ['attach', 'a1b2c3d4'] })
+  })
+
+  it('starts a session in the chosen folder', async () => {
+    execFile.mockResolvedValue({ stdout: '  claude attach a1b2c3d4    open in this terminal' })
+    expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual({ ok: true, id: 'a1b2c3d4' })
+    expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['--bg'], expect.objectContaining({ cwd: 'C:\\dev\\app' }))
+  })
+
+  it('stops a session by id', async () => {
+    execFile.mockResolvedValue({ stdout: '' })
+    expect(await claudeBackend.stopSession('a1b2c3d4')).toEqual({ ok: true })
+    expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['stop', 'a1b2c3d4'], expect.anything())
+  })
+
+  it('reports what Claude said went wrong', async () => {
+    execFile.mockImplementation(async () => {
+      throw Object.assign(new Error('Command failed: claude.exe'), { stderr: 'Workspace not trusted.\n' })
+    })
+    const refused = { ok: false, detail: 'Workspace not trusted.' }
+    expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual(refused)
+    expect(await claudeBackend.stopSession('a1b2c3d4')).toEqual(refused)
+  })
+})
+
 describe('failureDetail', () => {
   it('says when Claude timed out, and otherwise keeps the message', () => {
     const failed = (killed: boolean) => Object.assign(new Error('Command failed: claude.exe'), { killed })
@@ -114,6 +172,18 @@ describe('SessionWatcher', () => {
     watcher.stop()
     await vi.advanceTimersByTimeAsync(500)
     expect(read).toHaveBeenCalledTimes(4)
+  })
+
+  it('keeps the sessions of the last good read while reads fail', async () => {
+    const sessions = parseSessions(JSON.stringify([base]))
+    const read = vi.fn(async (): Promise<Snapshot> => ({ ok: false, error: 'list-failed', detail: 'x' }))
+    read.mockResolvedValueOnce({ ok: true, sessions })
+    const watcher = new SessionWatcher(read, () => {}, () => 100)
+    watcher.start()
+    await vi.advanceTimersByTimeAsync(150)
+    expect(watcher.latest).toMatchObject({ ok: false })
+    expect(watcher.sessions).toEqual(sessions)
+    watcher.stop()
   })
 
   it('refreshes early while waiting, then keeps the normal pace', async () => {

@@ -1,7 +1,8 @@
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'"
+// Inline styles are allowed because xterm.js adds style elements. Scripts are not.
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'"
 
 export default defineConfig({
   main: {},

@@ -1,10 +1,10 @@
 # Current task
 
-**Phase:** 4. Interact (not started)
+**Phase:** 5. Subagents (not started)
 
-**Now:** phase 3 is built, checked against real sessions, and through a debate review with all findings fixed. The board is view only.
+**Now:** phase 4 is built and checked against real sessions: open a card's terminal, New session, Stop and Resume. It has been through a debate review, with the findings fixed.
 
-**Next:** click a card to open its live terminal, then New session, Resume and Stop.
+**Next:** show subagents under their supervisor session.
 
 **Blocked on:** nothing.
 
@@ -24,6 +24,16 @@
 - Subagents are in `~/.claude/projects/<project>/<session id>/subagents/`: `agent-<id>.jsonl` is the transcript, and `agent-<id>.meta.json` has the type, description, model and a `finished` flag. This is an internal format that may change, so keep the code that reads it in one place.
 - npm did not run node-pty's install scripts, but its bundled Windows build loaded without them. Electron needed `node node_modules/electron/install.js` to download its program.
 
+## What phase 4 found (Claude Code 2.1.358, Windows)
+
+- `claude --bg` works without a prompt. The session waits as `state: blocked`, `status: idle`, named after its id until it gets a prompt.
+- In a folder Claude does not trust yet, `--bg` fails and asks the user to run `claude` there once. The app shows that message.
+- Stopping a finished session leaves `state: done` and removes `status`. A session that is just starting also has no `status`. `Session.live` in the app covers this.
+- `claude attach` resumes a session that is not running, so Resume is the same command as opening a terminal.
+- Shift+Enter must be sent as Escape then Enter for Claude to add a new line.
+- Electron cannot run as a console program on Windows, so the demo's stand-in terminal uses Node.
+- node-pty queues a resize or kill made before a program's first output, and errors from that queue crash the app. Its `kill()` also ends the old process id 5 seconds later. `src/main/terminal.ts` works around both, so check them when updating node-pty.
+
 ## Still to check
 
 - What failed sessions report. Stopped ones report `state: stopped` and no `status`.
@@ -36,8 +46,4 @@ The spike has these problems, left unfixed on purpose. The real app must not.
 
 Board: done in phase 3 (links open in the browser, and a missing `claude` or lone `.cmd` shim shows a message).
 
-Terminals (phase 4):
-- Shift+Enter adds a new line instead of sending.
-- Resizing just after the terminal process exits must not throw.
-- When `attach` exits, say so and offer to reconnect.
-- Reloading the page must redraw or reattach the terminal.
+Terminals: done in phase 4 (Shift+Enter, resizing after exit, reconnecting, reloading the page).

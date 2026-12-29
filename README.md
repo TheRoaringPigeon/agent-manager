@@ -2,7 +2,7 @@
 
 A Windows desktop app for watching and controlling all your Claude Code sessions from one window.
 
-**Status:** early. The live board works, but it is view only for now.
+**Status:** early. The live board works, and you can open, start, stop and resume sessions.
 
 ## Run it
 

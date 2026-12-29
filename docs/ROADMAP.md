@@ -22,8 +22,8 @@ If this phase fails, revisit the stack before building more.
 - [x] View-only cards for sessions started elsewhere
 
 ## 4. Interact
-- [ ] Click a card to open its live terminal
-- [ ] New session, Resume and Stop
+- [x] Click a card to open its live terminal
+- [x] New session, Resume and Stop
 
 ## 5. Subagents
 - [ ] Show subagents under their supervisor session
@@ -33,7 +33,8 @@ If this phase fails, revisit the stack before building more.
 - [ ] Alerts when a session needs you
 - [ ] New badge on unopened results
 - [ ] Archive list with search and Restore
-- [ ] Side panel: branch, model, open folder, open in VS Code
+- [ ] Open a session's project folder in my IDE, with a choice of which IDE (VS Code first)
+- [ ] Side panel: branch, model, open folder, and the IDE button
 - [ ] Windows installer
 
 ## Stretch

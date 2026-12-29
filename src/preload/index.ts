@@ -1,13 +1,26 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { CHANNELS, type AgentManagerApi, type Snapshot } from '../shared/sessions'
+import { CHANNELS, type AgentManagerApi } from '../shared/sessions'
+
+function subscribe<Args extends unknown[]>(channel: string, listener: (...args: Args) => void): () => void {
+  const handler = (_event: IpcRendererEvent, ...args: unknown[]) => listener(...(args as Args))
+  ipcRenderer.on(channel, handler)
+  return () => { ipcRenderer.off(channel, handler) }
+}
 
 const api: AgentManagerApi = {
+  // The version looks like 10.0.26300.
+  windowsBuild: Number(process.getSystemVersion().split('.')[2]),
   getSnapshot: () => ipcRenderer.invoke(CHANNELS.get),
-  onSnapshot: (listener) => {
-    const handler = (_event: IpcRendererEvent, snapshot: Snapshot) => listener(snapshot)
-    ipcRenderer.on(CHANNELS.changed, handler)
-    return () => { ipcRenderer.off(CHANNELS.changed, handler) }
-  }
+  onSnapshot: (listener) => subscribe(CHANNELS.changed, listener),
+  startSession: (cwd) => ipcRenderer.invoke(CHANNELS.start, cwd),
+  stopSession: (id) => ipcRenderer.invoke(CHANNELS.stop, id),
+  chooseFolder: () => ipcRenderer.invoke(CHANNELS.chooseFolder),
+  openTerminal: (id, size) => ipcRenderer.invoke(CHANNELS.terminalOpen, id, size),
+  sendInput: (id, data) => ipcRenderer.send(CHANNELS.terminalInput, id, data),
+  resizeTerminal: (id, size) => ipcRenderer.send(CHANNELS.terminalResize, id, size),
+  closeTerminal: (id) => ipcRenderer.send(CHANNELS.terminalClose, id),
+  onTerminalData: (listener) => subscribe(CHANNELS.terminalData, listener),
+  onTerminalExit: (listener) => subscribe(CHANNELS.terminalExit, listener)
 }
 
 contextBridge.exposeInMainWorld('agentManager', api)
