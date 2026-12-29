@@ -1,0 +1,40 @@
+# Roadmap
+
+Tick an item only once it is verified working.
+
+## 1. Project setup
+- [x] Create the Git repo
+- [x] Install Node.js LTS
+- [x] Add `.gitignore`, README, `CLAUDE.md` and docs
+- [x] First commit
+- [x] Create the public GitHub repo and push
+
+## 2. Prove the risky parts
+If this phase fails, revisit the stack before building more.
+- [ ] Type into `claude attach` inside an Electron window
+- [ ] Tell "Needs you" and "Done" apart reliably
+- [ ] Find where subagent activity can be read
+- [ ] Confirm sessions keep running when the app closes
+
+## 3. Read-only board
+- [ ] Session list with live updates
+- [ ] Rows by project folder, columns from config
+- [ ] View-only cards for sessions started elsewhere
+
+## 4. Interact
+- [ ] Click a card to open its live terminal
+- [ ] New session, Resume and Stop
+
+## 5. Subagents
+- [ ] Show subagents under their supervisor session
+- [ ] View subagent output (watch only)
+
+## 6. Polish
+- [ ] Alerts when a session needs you
+- [ ] New badge on unopened results
+- [ ] Archive list with search and Restore
+- [ ] Side panel: branch, model, open folder, open in VS Code
+- [ ] Windows installer
+
+## Stretch
+- [ ] Phone access, with its own security design

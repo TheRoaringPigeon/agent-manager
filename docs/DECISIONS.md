@@ -1,0 +1,21 @@
+# Decisions
+
+Newest first.
+
+## 2026-12-29: Board columns are configuration
+Columns are Running, Needs you and Done. One ordered list defines each column's id, title and the session states it holds. Session state is worked out separately and never refers to columns, so columns can be added, removed or reordered in one place. A state no column claims goes to a visible fallback, so sessions never vanish.
+
+## 2026-12-29: Archive replaces a Parked column
+Archive closes a session and moves its card to a searchable list. Conversations and project files are kept, and Restore resumes the session. It is manual only and not available while a session is running.
+
+## 2026-12-29: Electron, TypeScript and React
+Running real Claude terminals in a Windows window is the hardest part, and VS Code's terminal uses the same pieces (xterm.js and node-pty). Python with pywebview was considered, but adds a second language and a local web server. Docker does not fit, because the app must launch Claude on Windows and reach local folders.
+
+## 2026-12-29: Reuse the Claude CLI
+The CLI already lists, starts, attaches to and stops background sessions. We build the board around those commands and show the real terminal instead of recreating it. Sessions we want to control are started or resumed from the app.
+
+## 2026-12-29: Scope
+Windows only and single user. Subagents are watch only. No queue and no session limit. Phone access waits until the desktop workflow is proven.
+
+## 2026-12-29: Public repo, no license for now
+Reference photos and session data stay out of Git. Commits use GitHub's noreply address.

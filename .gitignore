@@ -1,0 +1,32 @@
+# Reference photos: private, never commit
+*.heic
+*.HEIC
+/reference/
+
+# Dependencies and build output
+node_modules/
+dist/
+out/
+release/
+*.tsbuildinfo
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Local app data, session data and logs
+/data/
+*.jsonl
+*.log
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
