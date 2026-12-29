@@ -24,6 +24,7 @@ Spawn these in parallel, each with a fresh context:
 | `security` | Ways untrusted input, IPC, processes, links or files could do harm |
 | `proficiency` | Bugs, unhandled cases, and poor use of TypeScript, React, Electron or Node. Also efficiency: wasted work, memory or time that matters at realistic sizes |
 | `maintainability` | Code that will be hard to change, duplication, weak tests. Also readability: names, structure and comments that mislead or slow a reader |
+| `regressions` | Things that worked before this change and no longer do, or work worse. Includes tests that were removed or weakened, and earlier fixes and documented requirements that were undone. Skip this critic if everything under review is new |
 
 For a change of more than about 1,500 lines, give efficiency and readability their own critics.
 
@@ -73,7 +74,7 @@ Fixers work in the normal working folder, not in separate Git worktrees, which w
 
 ## 7. Verify
 
-When all fixers are done, compare the changed files with `before/`. Check that each finding is really fixed and nothing unrelated changed. Then run every check listed in `AGENTS.md` yourself. Send failures back to the fixer that owns the file. If a fix still fails after two tries, stop and tell the user.
+When all fixers are done, compare the changed files with `before/`. Check that each finding is really fixed, nothing unrelated changed, and nothing that worked before the fixes is now broken. Then run every check listed in `AGENTS.md` yourself. Send failures back to the fixer that owns the file. If a fix still fails after two tries, stop and tell the user.
 
 Add the outcome of each fix to `verdict.md`. Update the project docs if a fix made them wrong. Do not commit.
 
