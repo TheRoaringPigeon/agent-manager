@@ -42,7 +42,8 @@ function isolated(root, config, url) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|ANTHROPIC|AI_AGENT|TERM_PROGRAM|VSCODE_|WT_)/i.test(name)))
   return {
     ...env, CLAUDE_CONFIG_DIR: config, ANTHROPIC_CONFIG_DIR: join(root, 'anthropic'), ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: KEY,
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1'
+    // Otherwise Claude leaves a folder for each session among the user's temporary files.
+    CLAUDE_CODE_TMPDIR: join(root, 'temp'), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1'
   }
 }
 
@@ -54,6 +55,7 @@ export async function checkRealClaude(run) {
   const work = join(root, 'work')
   mkdirSync(config)
   mkdirSync(work)
+  mkdirSync(join(root, 'temp'))
   const api = await startApi()
   prepare(config, work, api.url)
   const env = isolated(root, config, api.url)

@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is done too. Phase 3 has the shared helper and the tests for issue #12, whose fix is merged, for alerts, and for starting, stopping, resuming and archiving. The #12 test failed once for an unknown reason, see "Watch for".
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. Next is phase 4, running everything on GitHub. The #12 test failed once for an unknown reason, see "Watch for".
 
 ## Goal
 
@@ -27,6 +27,7 @@ These tests run the same `claude.exe` as the user's real sessions.
 - Record the real session list before and after an experiment, and compare. Read it only, and never write its contents to the repo.
 - The fake server listens on 127.0.0.1 only, and only in tests. The app itself still opens no ports.
 - Remove `TERM_PROGRAM` and the `VSCODE_` variables. Otherwise first-run setup may offer to change the user's real terminal settings.
+- Set `CLAUDE_CODE_TMPDIR` to a folder of the test. Otherwise Claude leaves a folder for each session in the user's `%TEMP%\claude`.
 - Use invented keys. A real key or token never goes into the repo, a test or a log.
 - Clean up only the processes and folders the test made.
 
@@ -57,9 +58,9 @@ In `e2e-cli/`, run with `npm run test:cli`, so that `npm run test:window` stays 
 - [x] Issue #12: a session in another folder runs `where.exe tsc` and does not find this project's copy. It failed without the fix in PR #35, and passed 46 times out of 47 with it
 - [x] Alerts: a session asks a question, wants permission, and fails. Each causes one notification, and clicking it opens the session. It failed as it should with three faults put in on purpose
 - [x] Start, stop, resume and archive a session from the app. It failed as it should with three faults put in on purpose
-- [ ] Subagents: one started by a session shows under it
+- [x] Subagents: one started by a session shows under it, as does one that a subagent started. It failed as it should with three faults put in on purpose
 
-**Done when** they pass 10 times in a row on the user's computer, and fail when the behaviour they check is broken on purpose.
+**Done when** they pass 10 times in a row on the user's computer, and fail when the behaviour they check is broken on purpose. Reached on 2026-12-30: all four tests passed in 10 runs in a row, about 40 seconds each.
 
 ## Phase 4: run on GitHub
 
@@ -72,7 +73,7 @@ In `e2e-cli/`, run with `npm run test:cli`, so that `npm run test:window` stays 
 
 **Watch for:** the tests keep the computer busy. On the user's, with 12 cores, three at once used all of them for about 14 seconds, up to half of that by Windows Defender. GitHub's runners are smaller, so the tests may have to run one at a time there.
 
-`e2e-cli/path.test.mjs` failed once in 47 runs on 2026-12-30. The new session's terminal showed no prompt within 20 seconds, and the window did not give its text when asked, so the app may have been frozen. 35 more runs did not repeat it. The helper now also reports whether the app's main process answers and what Claude lists, so read that first if it happens again.
+`e2e-cli/path.test.mjs` failed once in 47 runs on 2026-12-30. The new session's terminal showed no prompt within 20 seconds, and the window did not give its text when asked, so the app may have been frozen. 35 more runs did not repeat it, nor did the 10 runs that ended phase 3. The helper now also reports whether the app's main process answers and what Claude lists, so read that first if it happens again.
 
 Also two failures seen once on 2026-12-30 and never explained. `e2e/subagents.test.mjs` failed after about 2 seconds, and Node crashed with a segmentation fault while starting the demo through Playwright. If they happen on GitHub, find the cause instead of retrying until it passes.
 

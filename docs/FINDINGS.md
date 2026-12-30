@@ -26,6 +26,8 @@ The code is in `spikes/fake-api/`.
 - A session keeps its id, its session id and its conversation when it is stopped and resumed through `claude attach`.
 - Resuming fails with "No LLM gateway" if `ANTHROPIC_BASE_URL` was only in the environment. It worked with the address in `env` in `settings.json`. This would affect users of a gateway, not those with a normal login.
 - After `claude daemon stop --any`, something can keep a session's folder open for a while: usually under half a second, once more than 8.
+- With subagents that started subagents, a session stayed `state: working`, `status: idle` after all had finished, in three tries out of three, when the stand-in API replied instantly. It lasted until the next message. With replies after 0.3 seconds or more it became `done`. A real API is never instant, so this was not seen as a problem for users, but the cause inside Claude is unknown.
+- Claude writes a folder for each session in `%TEMP%\claude`, outside `CLAUDE_CONFIG_DIR`, and leaves it there. `CLAUDE_CODE_TMPDIR` moves it.
 - Two copies of the app with different `--user-data-dir` folders ran side by side, each with its own lock. A second copy with the same folder quit at once. With `CLAUDE_CONFIG_DIR` set, they listed only that folder's sessions.
 
 ## What alerts found (Windows 11, Electron 45)
@@ -73,7 +75,7 @@ The code is in `spikes/fake-api/`.
 - Subagents started by other subagents are in the same folder. Their `.meta.json` has `parentAgentId`.
 - `finished` is missing while a subagent works and `true` when it ends. One interrupted by stopping the session may never get it, so the app also checks that the session is running and the transcript changed in the last 15 minutes.
 - While a subagent waits for permission, the session reports `state: blocked` and `waitingFor: permission prompt`, and the transcript is silent. The app then ignores the 15 minutes.
-- The final report is a call to a tool named `SubagentHandback`.
+- The final report is a call to a tool named `SubagentHandback`. That tool is not always offered: against the stand-in API it was not, and the subagent's last message was the report.
 
 ## What the trust step found (Claude Code 2.1.358, Windows)
 

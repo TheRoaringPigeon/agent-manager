@@ -1,5 +1,9 @@
 // Stands in for the Claude API, so that the real claude.exe needs no login and always gets the same replies.
 import http from 'node:http'
+import { setTimeout as wait } from 'node:timers/promises'
+
+/** A real API is never instant. With instant replies, a session could stay `working` after its subagents had finished. */
+const DELAY = 300
 
 const blocksOf = (message) => (typeof message?.content === 'string' ? [{ type: 'text', text: message.content }] : message?.content ?? [])
 const textOf = (blocks) => blocks.map((b) => (b.type === 'text' ? b.text : '')).join('\n')
@@ -10,7 +14,10 @@ const QUESTION = {
   options: [{ label: 'Red', description: 'Pick red' }, { label: 'Blue', description: 'Pick blue' }]
 }
 
-/** What to answer. The user's prompt says it: `RUN <command>` runs one, `ASK` asks a question, and `FAIL` is refused. */
+/**
+ * What to answer. The user's prompt says it: `RUN <command>` runs one, `ASK` asks a question, `FAIL` is refused,
+ * and `AGENT <prompt>` starts a subagent, whose own prompt works the same way.
+ */
 function choose({ tools = [], messages = [] }) {
   const last = blocksOf(messages.findLast((m) => m.role === 'user'))
   if (tools.length === 0) {
@@ -20,10 +27,11 @@ function choose({ tools = [], messages = [] }) {
       : { text: 'scripted title' }
   }
   if (last.some((b) => b.type === 'tool_result')) return { text: 'Scripted: finished.' }
-  const [, word, command] = /^(RUN|ASK|FAIL)\b ?(.*)$/m.exec(textOf(last)) ?? []
+  const [, word, rest] = /^(RUN|ASK|FAIL|AGENT)\b ?(.*)$/m.exec(textOf(last)) ?? []
   if (word === 'FAIL') return { refused: true }
   if (word === 'ASK') return { tool: 'AskUserQuestion', input: { questions: [QUESTION] } }
-  return word === 'RUN' ? { tool: 'Bash', input: { command, description: 'Scripted command' } } : { text: 'Scripted: hello.' }
+  if (word === 'AGENT') return { tool: 'Agent', input: { prompt: rest, description: `Scripted: ${rest}`, subagent_type: 'general-purpose' } }
+  return word === 'RUN' ? { tool: 'Bash', input: { command: rest, description: 'Scripted command' } } : { text: 'Scripted: hello.' }
 }
 
 let count = 0
@@ -78,6 +86,7 @@ export async function startApi() {
     }
     if (request.tools?.length) heard = textOf((request.messages ?? []).filter((m) => m.role === 'user').flatMap(blocksOf))
     const reply = choose(request)
+    await wait(DELAY)
     if (reply.refused) refuse(res, 400, 'invalid_request_error')
     else if (request.stream) stream(res, request.model, reply)
     else whole(res, request.model, reply)
