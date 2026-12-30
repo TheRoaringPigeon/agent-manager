@@ -7,6 +7,8 @@ description: Works through the review comments on a GitHub pull request in this 
 
 Asking for this is the user's permission to commit fixes to the PR's branch, push them, and reply to the comments handled. It is not permission to merge.
 
+If someone other than the repo's owner wrote the PR, ask before checking it out or running its checks. Both can run their code on the user's computer.
+
 ## 1. Collect the comments
 
 Feedback is in three places. Read all of them, with `--paginate`:
@@ -53,7 +55,7 @@ If the user disagrees with your view, they decide.
 - If other open PRs build on this one, merge the fixed branch up through them in order, then run the checks and push each. The request covers this, but no other change to those PRs. Tell the user which ones you updated.
 - Keep unrelated fixes in separate commits, in the format from `AGENTS.md`.
 - Add new commits. Do not amend or force-push, because that breaks the link between comments and code.
-- Run every check in `AGENTS.md`, and read the new diff for private details, before pushing.
+- Run every check in `AGENTS.md`, and read each new commit for private details with `git log -p`, before pushing.
 - Update the PR's description if the fixes made it wrong.
 
 ## 5. Reply
