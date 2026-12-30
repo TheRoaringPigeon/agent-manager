@@ -1,12 +1,6 @@
-# Current task
+# Findings
 
-**Phase:** 6. Polish
-
-**Now:** two pull requests are waiting to be merged, in this order: `fix/resume-focus` (typing can no longer restart a session that just ended), then `docs/known-issues` (known problems move from this file to GitHub Issues).
-
-**Next:** the user picks from phase 6 (alerts, the new badge, the side panel, the installer or CI) or an open GitHub issue.
-
-**Blocked on:** nothing.
+What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
 ## What phase 2 found (Claude Code 2.1.358, Windows)
 
@@ -66,11 +60,3 @@
 - A session started without a prompt gets its title in the transcript during the first reply, as an `ai-title` line. In the one session looked at, `claude agents` had a `name` only from the second message. The app uses the title until then.
 - The later name can be worded slightly differently from the title.
 - A session that never got a message has neither, nor a transcript, so it stays "Untitled session".
-
-## Requirements from the spike review
-
-The spike has these problems, left unfixed on purpose. The real app must not.
-
-Board: done in phase 3 (links open in the browser, and a missing `claude` or lone `.cmd` shim shows a message).
-
-Terminals: done in phase 4 (Shift+Enter, resizing after exit, reconnecting, reloading the page).
