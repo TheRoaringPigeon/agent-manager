@@ -2,9 +2,9 @@
 
 **Phase:** 6. Polish
 
-**Now:** starting a session in a folder Claude does not trust offers "Review and trust", which shows Claude's own prompt in the app. Checked with real Claude and debate reviewed.
+**Now:** an open session has a button that opens its folder in an installed IDE. Checked with real VS Code. Cursor, Windsurf and VS Code Insiders are listed too, but were not installed here to test. Debate reviewed.
 
-**Next:** open a session's project folder in the IDE.
+**Next:** pick the next item from phase 6.
 
 **Blocked on:** nothing.
 
@@ -48,6 +48,10 @@
 - `claude "/exit"` in an untrusted folder shows the trust prompt, with No selected. It ends by itself after either answer, so the app then simply tries to start the session again.
 - In the home folder `--bg` always fails, with "Workspace not trusted. The home directory is trusted one session at a time". Trust there is never recorded, so the app shows that error and does not offer the prompt.
 - The app offers the prompt only when the `--bg` error says "Workspace not trusted. Run `claude` in … accept the trust prompt". If that wording changes, it shows the plain error instead.
+
+## What the IDE step found
+
+- electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. `src/main/environment.ts` removes it at startup.
 
 ## Still to check
 

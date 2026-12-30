@@ -34,8 +34,8 @@ If this phase fails, revisit the stack before building more.
 - [ ] Alerts when a session needs you
 - [ ] New badge on unopened results
 - [ ] Archive list with search and Restore
-- [ ] Open a session's project folder in my IDE, with a choice of which IDE (VS Code first)
-- [ ] Side panel: branch, model, open folder, and the IDE button. Must decide how side panels share space in narrow windows: the subagents panel leaves the terminal about 46 columns at the minimum window width, left until then by the user's decision on 2026-12-29
+- [x] Open a session's project folder in my IDE, with a choice of which IDE (VS Code first)
+- [ ] Side panel: branch, model, open folder, and the IDE button. Must decide how side panels share space in narrow windows: the subagents panel leaves the terminal about 46 columns at the minimum window width, left until then by the user's decision on 2026-12-29. Moving the IDE button here also solves the crowded session header in narrow windows, where the name can vanish and, with two or more IDEs, Close can be pushed out of view
 - [ ] Windows installer
 
 ## Stretch

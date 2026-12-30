@@ -33,6 +33,11 @@ export type StartResult =
   /** `untrusted` if Claude wants the user to trust the folder first. */
   | { ok: false; detail: string; untrusted?: boolean }
 
+export interface Ide {
+  id: string
+  name: string
+}
+
 export interface TerminalSize {
   cols: number
   rows: number
@@ -48,6 +53,8 @@ export const CHANNELS = {
   start: 'sessions:start',
   stop: 'sessions:stop',
   chooseFolder: 'folders:choose',
+  ides: 'ides:list',
+  ideOpen: 'ides:open',
   subagentOutput: 'subagents:output',
   terminalOpen: 'terminal:open',
   terminalTrust: 'terminal:trust',
@@ -70,6 +77,10 @@ export interface AgentManagerApi {
   stopSession(id: string): Promise<Result>
   /** Asks the user for a folder. Null if they cancel. */
   chooseFolder(): Promise<string | null>
+  /** The IDEs that are installed, best first. */
+  listIdes(): Promise<Ide[]>
+  /** Opens a folder in an IDE. The folder must be one on the board or from chooseFolder. */
+  openInIde(ideId: string, cwd: string): Promise<Result>
   /** Reads what a subagent has done. The output is null if its transcript still has the size given. */
   readSubagent(sessionId: string, subagentId: string, size: number): Promise<OutputResult>
   /** Opens a session's terminal, closing any other. Resumes the session if it was not running. */
