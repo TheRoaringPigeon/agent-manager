@@ -32,7 +32,7 @@ Also check that the title and commits follow `AGENTS.md`, and that the descripti
 
 Show the user the comments before posting them, unless they already said to post without asking.
 
-Post them together as one review, through `gh api repos/{owner}/{repo}/pulls/<number>/reviews --input <file>`:
+Post them together as one review, through `gh api "repos/{owner}/{repo}/pulls/<number>/reviews" --input <file>`:
 
 ```json
 {
