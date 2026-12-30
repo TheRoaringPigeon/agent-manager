@@ -4,6 +4,7 @@ import { Alerts } from './alerts'
 
 const session = (rest: Partial<Session> = {}): Session => ({
   sessionId: 'a', id: '0000000a', name: 'n', cwd: 'C:\\dev', state: 'working', live: true, archived: false,
+  isNew: false,
   waitingFor: null, startedAt: null, subagents: [], ...rest
 })
 const asks = session({ state: 'blocked', waitingFor: 'input needed' })

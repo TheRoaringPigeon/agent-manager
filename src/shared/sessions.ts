@@ -15,6 +15,8 @@ export interface Session {
   live: boolean
   /** True if the user took it off the board. Only this app knows, not Claude. */
   archived: boolean
+  /** True if it finished or failed and the user has not opened it since. Only this app knows, not Claude. */
+  isNew: boolean
   /** Why a blocked session is waiting, in Claude's words. */
   waitingFor: string | null
   /** When the session started, in epoch milliseconds. */

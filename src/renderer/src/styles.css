@@ -56,6 +56,8 @@ tbody th, td { padding: 12px 8px; vertical-align: top; }
 
 .card { position: relative; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
 .card + .card { margin-top: 8px; }
+/* Not a column's colour, because it can be on a failed session too. */
+.new { margin-right: 6px; padding: 1px 7px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 600; }
 /* The button needs the limit too, because the heading cannot cut text inside it. */
 .card h2, .card h2 button {
   display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;

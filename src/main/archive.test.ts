@@ -7,7 +7,7 @@ import { Archive } from './archive'
 import { SessionWatcher } from './watcher'
 
 const session = (sessionId: string, live = false): Session => ({
-  sessionId, id: null, name: 'n', cwd: 'C:\\dev', state: 'done', live, archived: false, waitingFor: null, startedAt: null, subagents: []
+  sessionId, id: null, name: 'n', cwd: 'C:\\dev', state: 'done', live, archived: false, isNew: false, waitingFor: null, startedAt: null, subagents: []
 })
 const reads = (...sessions: Session[]) => async (): Promise<Snapshot> => ({ ok: true, sessions })
 const archivedIn = (snapshot: Snapshot) => snapshot.ok && snapshot.sessions.filter((s) => s.archived).map((s) => s.sessionId)

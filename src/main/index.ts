@@ -12,6 +12,7 @@ import { Alerts } from './alerts'
 import { Archive } from './archive'
 import { removeLauncherVariables } from './environment'
 import { installedIdes } from './ides'
+import { Results } from './results'
 import { Settings } from './settings'
 import { Terminal } from './terminal'
 import { SessionWatcher } from './watcher'
@@ -29,6 +30,8 @@ app.setAppUserModelId(demo ? 'agent-manager.demo' : 'agent-manager')
 // The demo reads from memory, so it can be quick, which keeps the window tests short.
 const VISIBLE_DELAY = demo ? 300 : 3_000
 const HIDDEN_DELAY = 10_000
+/** Covers one wait between reads, and the moment Claude takes to say that a session has finished. */
+const LINGER = demo ? 500 : 5_000
 
 const page = join(__dirname, '../renderer/index.html')
 const pageUrl = devUrl ?? pathToFileURL(page).href
@@ -40,6 +43,7 @@ let viewing: string | null = null
 const backend = demo ? demoBackend : claudeBackend
 const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive.json'))
 const settings = new Settings(demo ? null : join(app.getPath('userData'), 'settings.json'))
+const results = new Results(demo ? null : join(app.getPath('userData'), 'seen.json'), LINGER, () => win?.isFocused() ?? false)
 const alerts = new Alerts()
 /** The latest one for each session. Clicks on one that is no longer referenced would be lost. */
 const notifications = new Map<string, Notification>()
@@ -63,7 +67,10 @@ function alertAbout(session: Session): void {
 }
 
 const watcher = new SessionWatcher(
-  () => archive.read(backend.readSessions),
+  async () => {
+    const snapshot = await archive.read(backend.readSessions)
+    return snapshot.ok ? { ok: true, sessions: results.mark(snapshot.sessions) } : snapshot
+  },
   (snapshot) => {
     win?.webContents.send(CHANNELS.changed, snapshot)
     if (!snapshot.ok) return
@@ -73,6 +80,9 @@ const watcher = new SessionWatcher(
   },
   () => (win?.isVisible() && !win.isMinimized() ? VISIBLE_DELAY : HIDDEN_DELAY)
 )
+
+/** The user may have just seen a result. */
+const updateNew = () => watcher.update((sessions) => results.mark(sessions))
 
 const terminal = new Terminal({
   data: (id, data) => win?.webContents.send(CHANNELS.terminalData, id, data),
@@ -104,7 +114,10 @@ function createWindow(): void {
   win.on('page-title-updated', (event) => event.preventDefault())
   // While minimized the next read may be a long wait away.
   win.on('restore', () => watcher.refresh())
-  win.on('focus', () => win?.flashFrame(false))
+  win.on('focus', () => {
+    win?.flashFrame(false)
+    updateNew()
+  })
   // A reloaded page opens its terminal again, which redraws it.
   win.webContents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) terminal.close()
@@ -138,7 +151,12 @@ if (!demo && !app.requestSingleInstanceLock()) {
     if (win?.isMinimized()) win.restore()
     win?.focus()
   })
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing: (key) => { viewing = key } })
+  const onViewing = (key: string | null) => {
+    viewing = key
+    results.setViewing(key)
+    updateNew()
+  }
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()

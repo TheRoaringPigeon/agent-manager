@@ -16,6 +16,7 @@ const session = (n: number, folder: string, name: string, rest: Partial<Session>
   state: 'done',
   live: true,
   archived: false,
+  isNew: false,
   waitingFor: null,
   startedAt: startedAt - n * 17 * 60_000,
   subagents: [],
@@ -60,7 +61,8 @@ const OUTPUT: SubagentEntry[] = [
 
 /**
  * Stands in for Claude in a real terminal: repeats each line, and closes on "exit". After "ask" the session soon needs
- * the user, to try alerts. It runs on its own, so it reports that by creating a file.
+ * the user, to try alerts. After "work" it works and soon finishes, to try the New badge. It runs on its own, so it
+ * reports both by creating a file.
  */
 const PRETEND_CLAUDE = `
   const { stdin, stdout } = process
@@ -76,7 +78,7 @@ const PRETEND_CLAUDE = `
         stdout.write(' / ')
       } else if (key === '\\r') {
         if (line === 'exit') process.exit()
-        if (line === 'ask') require('node:fs').writeFileSync(process.argv[2], '')
+        if (line === 'ask' || line === 'work') require('node:fs').writeFileSync(process.argv[2] + line, '')
         stdout.write('\\r\\nYou said: ' + line + '\\r\\n> ')
         line = ''
       } else if (key >= ' ') { line += key; stdout.write(key) }
@@ -97,9 +99,9 @@ const PRETEND_TRUST = `
 `
 /** Claude refuses to start here for a reason the trust prompt cannot solve. */
 const DEMO_HOME = 'C:\\Users\\demo'
-const asked = (id: string) => join(tmpdir(), `agent-manager-demo-${process.pid}-ask-${id}`)
+const said = (id: string) => join(tmpdir(), `agent-manager-demo-${process.pid}-${id}-`)
 /** Leaves time to close the session or switch to another program first. */
-const ASK_DELAY = 3_000
+const REPLY_DELAY = 3_000
 const SAID_YES = join(tmpdir(), `agent-manager-demo-${process.pid}`)
 let trustsNotes = false
 
@@ -110,15 +112,24 @@ const node = process.env.npm_node_execpath ?? 'node.exe'
 export const demoBackend: Backend = {
   async readSessions() {
     for (const { id } of sessions) {
-      if (!id || !existsSync(asked(id))) continue
-      rmSync(asked(id))
-      setTimeout(() => change(id, { state: 'blocked', waitingFor: 'input needed' }), ASK_DELAY)
+      if (!id) continue
+      const told = (word: string) => {
+        const file = said(id) + word
+        if (!existsSync(file)) return false
+        rmSync(file)
+        return true
+      }
+      if (told('ask')) setTimeout(() => change(id, { state: 'blocked', waitingFor: 'input needed' }), REPLY_DELAY)
+      if (told('work')) {
+        change(id, { state: 'working', waitingFor: null })
+        setTimeout(() => change(id, { state: 'done' }), REPLY_DELAY)
+      }
     }
     return { ok: true, sessions }
   },
   attachCommand(id) {
     change(id, { live: true })
-    return { file: node, args: ['-e', PRETEND_CLAUDE, id, asked(id)] }
+    return { file: node, args: ['-e', PRETEND_CLAUDE, id, said(id)] }
   },
   trustCommand: (cwd) => ({ file: node, args: ['-e', PRETEND_TRUST, cwd, SAID_YES] }),
   async startSession(cwd) {

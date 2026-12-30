@@ -35,11 +35,19 @@ export class SessionWatcher {
     void this.tick()
   }
 
-  /** Reports a change the app itself made, without waiting for a read. */
   setArchived(sessionId: string, archived: boolean): void {
-    this.sessions = this.sessions.map((s) => (s.sessionId === sessionId ? { ...s, archived } : s))
+    this.update((sessions) => sessions.map((s) => (s.sessionId === sessionId ? { ...s, archived } : s)))
+  }
+
+  /** Reports a change the app itself made, without waiting for a read. */
+  update(change: (sessions: Session[]) => Session[]): void {
+    // Before the first read, the empty list must not pass for a real one. Every finished session would then be new.
+    if (this.sessions.length === 0) return
+    const sessions = change(this.sessions)
+    if (JSON.stringify(sessions) === JSON.stringify(this.sessions)) return
+    this.sessions = sessions
     if (!this.latest?.ok) return
-    this.latest = { ok: true, sessions: this.sessions }
+    this.latest = { ok: true, sessions }
     this.onChange(this.latest)
   }
 

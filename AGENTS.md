@@ -20,6 +20,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Handling and checking requests from the page | `src/main/actions.ts` |
 | Finding IDEs and opening folders in them | `src/main/ides.ts` |
 | Remembering which sessions are archived | `src/main/archive.ts` |
+| Which finished sessions get the New badge | `src/main/results.ts` |
 | When a session causes a notification | `src/main/alerts.ts`, showing it in `src/main/index.ts` |
 | Remembering whether alerts are on | `src/main/settings.ts` |
 | Removing variables that programs we start must not inherit | `src/main/environment.ts` |
