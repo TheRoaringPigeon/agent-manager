@@ -2,9 +2,9 @@
 
 **Phase:** 6. Polish
 
-**Now:** archiving sessions is built, checked and reviewed, and has a pull request from `feat/archive`. The behaviour is in `docs/DECISIONS.md`.
+**Now:** typing can no longer restart a session that just ended. Fixed, checked and reviewed, with a pull request from `fix/resume-focus`.
 
-**Next:** the user picks the next item from phase 6: alerts, the new badge, the side panel, the installer or CI.
+**Next:** the user picks from phase 6: alerts, the new badge, the side panel, the installer or CI.
 
 **Blocked on:** nothing.
 
@@ -78,7 +78,6 @@ Found by reviews on 2026-12-29 and not fixed yet.
 
 Found on 2026-12-30 while testing the review skill on the phase 4 code. Still in the app, not fixed yet.
 
-- **Typing can restart a session that just ended.** When a terminal ends, Resume or Reconnect takes focus (`autoFocus` in `src/renderer/src/SessionView.tsx`), so the next Space or Enter presses it, and what follows is typed into the session. Seen in a browser copy of the phase 4 page.
 - **Opening a waiting session after a restart resumes it without asking.** `isLive` in `src/main/parse.ts` counts `blocked` without a `status` as running. Claude's documentation says that is how such a session is listed after a shutdown. Not seen for real yet.
 - **Sessions inherit this project's tools.** `npm start` puts this project's `node_modules/.bin` first on PATH, and `src/main/environment.ts` removes only the `NODE_ENV` variables. A command such as `tsc` in a session started for another project may run this project's copy. That the app passes it on is proven. Whether it reaches commands inside a session is not.
 
