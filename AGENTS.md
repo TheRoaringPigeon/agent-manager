@@ -48,7 +48,37 @@ Run `npm run typecheck`, `npm test` and `npm run test:window` before calling wor
 
 ## Code reviews
 
-When the user asks for a code review, follow `.agents/skills/debate-review/SKILL.md`. Critics and defenders argue, a supervisor judges, and the user settles judgement calls.
+When the user asks for a code review, follow `.agents/skills/debate-review/SKILL.md`. Critics and defenders argue, a supervisor judges, and the user settles judgement calls. For a pull request, follow `.agents/skills/review-pr/SKILL.md` instead, which runs this review and posts the result.
+
+## Commits and pull requests
+
+Commit messages and PR titles use `type(scope): summary`, for example `feat(ide): open a session's folder in an IDE`.
+
+| Type | For |
+|---|---|
+| `feat` | Something new the user can do or see |
+| `fix` | Something that was broken |
+| `refactor` | Code changes that alter no behaviour |
+| `perf` | The same behaviour, faster or lighter |
+| `test` | Only tests |
+| `docs` | Only docs, agent instructions or skills |
+| `build` | Dependencies, build and packaging |
+| `chore` | Anything else |
+
+- **Scope**: the part of the app: `board`, `sessions`, `terminal`, `subagents`, `ide`, `window`, `demo`. For docs, the topic, such as `review`. Leave it out if the change has no single part.
+- **Summary**: what the commit does, as an instruction ("add", not "added"). Start in lower case, add no full stop, and aim for 72 characters or fewer in the whole line.
+- **Body**: why the change was made and anything surprising, wrapped at 72 characters. Skip it if the summary says enough.
+- **Breaking changes**: add `!` before the colon and a `BREAKING CHANGE:` line that says what to do about it.
+- **One change per commit**: tests and docs for a change go in the same commit.
+- **No session links**: leave out `Claude-Session` lines, because the repo is public. `Co-Authored-By` is fine.
+- **Branches**: one per change, named `type/short-name`, such as `feat/alerts`.
+- **Merging**: PRs go into `main` with a merge commit, never squashed or rebased, so every commit must make sense by itself.
+
+| To | Follow |
+|---|---|
+| Open, update or merge a PR | `.agents/skills/open-pr/SKILL.md` |
+| Review a PR and comment on it | `.agents/skills/review-pr/SKILL.md` |
+| Respond to PR comments | `.agents/skills/address-feedback/SKILL.md` |
 
 ## Rules
 
@@ -56,4 +86,4 @@ When the user asks for a code review, follow `.agents/skills/debate-review/SKILL
 - Reuse the Claude CLI (`claude agents --json --all`, `--bg`, `attach`, `logs`, `stop`) before building our own version.
 - Session state never refers to board columns. Columns are one ordered config list that maps states to columns.
 - The app opens no network ports. Keep Electron context isolation on, and expose only specific actions to the React side.
-- Commit only when the user asks.
+- Commit, push, comment on GitHub and merge only when the user asks. The PR skills say what each request covers.

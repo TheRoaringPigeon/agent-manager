@@ -2,9 +2,9 @@
 
 **Phase:** 6. Polish
 
-**Now:** an open session has a button that opens its folder in an installed IDE. Checked with real VS Code. Cursor, Windsurf and VS Code Insiders are listed too, but were not installed here to test. Debate reviewed.
+**Now:** development is paused to get the finished work onto `main` through pull requests: phase 3, phase 4, phase 5, folder trust, the IDE button, then the commit rules and PR skills. Each PR is also reviewed and its feedback answered, to try out the new skills.
 
-**Next:** pick the next item from phase 6.
+**Next:** the user decides on merging, in the order above. Then pick the next item from phase 6.
 
 **Blocked on:** nothing.
 
@@ -52,6 +52,7 @@
 ## What the IDE step found
 
 - electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. `src/main/environment.ts` removes it at startup.
+- Only VS Code was tested for real. Cursor, Windsurf and VS Code Insiders are listed too, but were not installed here.
 
 ## Still to check
 
