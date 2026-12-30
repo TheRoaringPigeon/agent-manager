@@ -72,9 +72,14 @@ export async function checkRealClaude(run) {
     }, work)
     await run({ app, page, api, claude, work })
   } catch (error) {
-    // Only invented sessions can be on it.
-    const screen = await app?.windows()[0]?.locator('body').innerText({ timeout: 2_000 }).catch(() => null)
-    console.error(`What the window showed:\n${screen}\nWhat commands printed:\n${api.results.join('\n')}`)
+    // Only invented sessions can be on it. Each part gets 2 seconds, because a frozen app never answers.
+    const ask = (question) => Promise.race([question, wait(2_000, 'No answer')]).catch((e) => e.message)
+    const [main, screen, sessions] = await Promise.all([
+      ask(app?.evaluate(() => 'answers')),
+      ask(app?.windows()[0]?.evaluate(() => document.body.innerText)),
+      ask(claude('agents', '--json', '--all'))
+    ])
+    console.error(`Main process: ${main}\nWindow:\n${screen}\nSessions:\n${sessions}\nWhat commands printed:\n${api.results.join('\n')}`)
     throw error
   } finally {
     await app?.close()

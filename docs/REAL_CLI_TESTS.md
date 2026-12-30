@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is done too. Phase 3 has the shared helper and the test for issue #12, which fails until the fix in PR #35 is on the same branch.
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is done too. Phase 3 has the shared helper and the test for issue #12, whose fix is merged. That test failed once for an unknown reason, see "Watch for".
 
 ## Goal
 
@@ -54,7 +54,7 @@ On the user's computer, in `spikes/`. One real background session, in its own co
 In `e2e-cli/`, run with `npm run test:cli`, so that `npm run test:window` stays free of Claude.
 
 - [x] The fake server and the setup and cleanup around it, as a shared helper like `e2e/launch.mjs`
-- [x] Issue #12: a session in another folder runs `where.exe tsc` and does not find this project's copy. It failed without the fix in PR #35, and passed 11 times out of 11 with it
+- [x] Issue #12: a session in another folder runs `where.exe tsc` and does not find this project's copy. It failed without the fix in PR #35, and passed 46 times out of 47 with it
 - [ ] Alerts: a session asks a question, wants permission, and fails. Each causes one notification, and clicking it opens the session
 - [ ] Start, stop, resume and archive a session from the app
 - [ ] Subagents: one started by a session shows under it
@@ -70,7 +70,9 @@ In `e2e-cli/`, run with `npm run test:cli`, so that `npm run test:window` stays 
 - [ ] Require the checks before merging, and update `AGENTS.md` and the PR skills
 - [ ] Nightly run with the newest Claude version. Decide how a failure reaches the user, such as a GitHub issue
 
-**Watch for:** two failures seen once on 2026-12-30 and never explained. `e2e/subagents.test.mjs` failed after about 2 seconds, and Node crashed with a segmentation fault while starting the demo through Playwright. If they happen on GitHub, find the cause instead of retrying until it passes.
+**Watch for:** `e2e-cli/path.test.mjs` failed once in 47 runs on 2026-12-30. The new session's terminal showed no prompt within 20 seconds, and the window did not give its text when asked, so the app may have been frozen. 35 more runs did not repeat it. The helper now also reports whether the app's main process answers and what Claude lists, so read that first if it happens again.
+
+Also two failures seen once on 2026-12-30 and never explained. `e2e/subagents.test.mjs` failed after about 2 seconds, and Node crashed with a segmentation fault while starting the demo through Playwright. If they happen on GitHub, find the cause instead of retrying until it passes.
 
 ## Phase 5: settle open questions
 
