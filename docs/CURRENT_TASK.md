@@ -4,7 +4,7 @@
 
 **Now:** nothing in progress. Everything finished so far is on `main`, through pull requests #1 to #6.
 
-**Next:** the user picks the next item from phase 6: alerts, the new badge, killing a session, the archive list, the side panel, the installer or CI.
+**Next:** the user picks the next item from phase 6: alerts, the new badge, archiving, the side panel, the installer or CI.
 
 **Blocked on:** nothing.
 

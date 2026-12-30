@@ -14,8 +14,13 @@ The CLI does not list subagents, so the app reads the files Claude Code keeps un
 ## 2026-12-29: Board columns are configuration
 Columns are Running, Needs you and Done. One ordered list defines each column's id, title and the session states it holds. Session state is worked out separately and never refers to columns, so columns can be added, removed or reordered in one place. A state no column claims goes to a visible fallback, so sessions never vanish.
 
-## 2026-12-29: Archive replaces a Parked column
-Archive closes a session and moves its card to a searchable list. Conversations and project files are kept, and Restore resumes the session. It is manual only and not available while a session is running.
+## 2026-12-29: Archive is a tab, not a column
+Archiving takes a session off the board and lists it in a separate Archived tab, with search and Restore. It is manual only and not available while a session is running. The user first asked for a way to kill sessions they never want back. Archive does that job, because Claude keeps the conversation either way.
+
+The plan is to reuse the CLI: `claude rm <id>` to archive, and `claude --bg --resume <session-id>` to restore. Neither has been tried yet. To settle when building it:
+- The CLI may not list a session after `rm`, so the app probably has to remember archived ones itself.
+- `rm` also deletes a worktree that Claude made for the session, if it judges that safe. Say so before archiving.
+- Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. The tab must handle one that can no longer be restored.
 
 ## 2026-12-29: Electron, TypeScript and React
 Running real Claude terminals in a Windows window is the hardest part, and VS Code's terminal uses the same pieces (xterm.js and node-pty). Python with pywebview was considered, but adds a second language and a local web server. Docker does not fit, because the app must launch Claude on Windows and reach local folders.
