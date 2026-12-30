@@ -48,7 +48,7 @@ Run `npm run typecheck`, `npm test` and `npm run test:window` before calling wor
 
 ## Code reviews
 
-When the user asks for a code review, follow `.agents/skills/debate-review/SKILL.md`. Critics and defenders argue, a supervisor judges, and the user settles judgement calls. For a pull request, follow `.agents/skills/review-pr/SKILL.md` instead, which runs this review and posts the result.
+When the user asks for a code review, follow `.agents/skills/debate-review/SKILL.md`. A finder looks for problems, a skeptic tests them, and only what matters is fixed and reported. Review a change once, just before opening its pull request. `docs/CODE_REVIEW.md` explains why, and what it costs. For a pull request, follow `.agents/skills/review-pr/SKILL.md` instead, which runs this review and posts the result.
 
 ## Commits and pull requests
 

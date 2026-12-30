@@ -33,3 +33,4 @@ Electron, TypeScript and React, with xterm.js and node-pty for the terminals. It
 - [Roadmap](docs/ROADMAP.md): the phases and where we are
 - [Current task](docs/CURRENT_TASK.md): what is being worked on now
 - [Decisions](docs/DECISIONS.md): what we chose and why
+- [Code review](docs/CODE_REVIEW.md): how we review changes, what it costs and why
