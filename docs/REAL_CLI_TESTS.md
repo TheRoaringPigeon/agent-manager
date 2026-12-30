@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is done too, and phase 3 is next.
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is done too. Phase 3 has the shared helper and the test for issue #12, which fails until the fix in PR #35 is on the same branch.
 
 ## Goal
 
@@ -51,10 +51,10 @@ On the user's computer, in `spikes/`. One real background session, in its own co
 
 ## Phase 3: the first real CLI tests
 
-In their own folder, with their own npm script, so that `npm run test:window` stays free of Claude.
+In `e2e-cli/`, run with `npm run test:cli`, so that `npm run test:window` stays free of Claude.
 
-- [ ] The fake server and the setup and cleanup around it, as a shared helper like `e2e/launch.mjs`
-- [ ] Issue #12: a session in another folder runs `where.exe tsc` and does not find this project's copy. It must fail without the fix in PR #35 and pass with it, so that PR stays open until this test exists
+- [x] The fake server and the setup and cleanup around it, as a shared helper like `e2e/launch.mjs`
+- [x] Issue #12: a session in another folder runs `where.exe tsc` and does not find this project's copy. It failed without the fix in PR #35, and passed 11 times out of 11 with it
 - [ ] Alerts: a session asks a question, wants permission, and fails. Each causes one notification, and clicking it opens the session
 - [ ] Start, stop, resume and archive a session from the app
 - [ ] Subagents: one started by a session shows under it

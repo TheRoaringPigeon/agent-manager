@@ -1,0 +1,73 @@
+// Stands in for the Claude API, so that the real claude.exe needs no login and always gets the same replies.
+import http from 'node:http'
+
+const blocksOf = (message) => (typeof message?.content === 'string' ? [{ type: 'text', text: message.content }] : message?.content ?? [])
+const textOf = (blocks) => blocks.map((b) => (b.type === 'text' ? b.text : '')).join('\n')
+
+/** What to answer. The user's prompt says it: `RUN <command>` runs one. */
+function choose({ tools = [], messages = [] }) {
+  const last = blocksOf(messages.findLast((m) => m.role === 'user'))
+  if (tools.length === 0) {
+    // Claude asks a small model for titles, and after each turn for the session's state. See docs/FINDINGS.md.
+    return textOf(last).includes('Current state:')
+      ? { text: JSON.stringify({ state: 'done', detail: 'scripted', tempo: 'idle', output: {} }) }
+      : { text: 'scripted title' }
+  }
+  if (last.some((b) => b.type === 'tool_result')) return { text: 'Scripted: finished.' }
+  const command = /^RUN (.+)$/m.exec(textOf(last))?.[1]
+  return command ? { tool: 'Bash', input: { command, description: 'Scripted command' } } : { text: 'Scripted: hello.' }
+}
+
+let count = 0
+
+function stream(res, model, { text, tool, input }) {
+  const id = ++count
+  const usage = { input_tokens: 1, output_tokens: 1 }
+  const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`)
+  res.writeHead(200, { 'content-type': 'text/event-stream' })
+  send('message_start', { message: { id: `msg_${id}`, type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage } })
+  send('content_block_start', { index: 0, content_block: tool ? { type: 'tool_use', id: `toolu_${id}`, name: tool, input: {} } : { type: 'text', text: '' } })
+  send('content_block_delta', { index: 0, delta: tool ? { type: 'input_json_delta', partial_json: JSON.stringify(input) } : { type: 'text_delta', text } })
+  send('content_block_stop', { index: 0 })
+  send('message_delta', { delta: { stop_reason: tool ? 'tool_use' : 'end_turn', stop_sequence: null }, usage })
+  send('message_stop', {})
+  res.end()
+}
+
+function whole(res, model, { text }) {
+  res.writeHead(200, { 'content-type': 'application/json' })
+  res.end(JSON.stringify({
+    id: `msg_${++count}`, type: 'message', role: 'assistant', model, content: [{ type: 'text', text }],
+    stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }
+  }))
+}
+
+/** Listens on this computer only. `results` collects what the commands printed, as Claude reported it. */
+export async function startApi() {
+  const results = []
+  const seen = new Set()
+  const server = http.createServer(async (req, res) => {
+    let body = ''
+    for await (const part of req.setEncoding('utf8')) body += part
+    if (req.method !== 'POST' || req.url.split('?')[0] !== '/v1/messages') {
+      res.writeHead(404, { 'content-type': 'application/json' })
+      return res.end('{"type":"error","error":{"type":"not_found_error","message":"Not scripted"}}')
+    }
+    const request = JSON.parse(body)
+    // Every request repeats the whole conversation.
+    for (const block of (request.messages ?? []).flatMap(blocksOf)) {
+      if (block.type !== 'tool_result' || seen.has(block.tool_use_id)) continue
+      seen.add(block.tool_use_id)
+      results.push(typeof block.content === 'string' ? block.content : textOf(block.content ?? []))
+    }
+    const reply = choose(request)
+    if (request.stream) stream(res, request.model, reply)
+    else whole(res, request.model, reply)
+  })
+  await new Promise((done) => server.listen(0, '127.0.0.1', done))
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    results,
+    close: () => new Promise((done) => { server.close(done); server.closeAllConnections() })
+  }
+}

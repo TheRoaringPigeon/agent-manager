@@ -36,7 +36,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
 | Invented sessions, and stand-in terminal and IDEs, for the demo and window tests | `src/main/demo.ts` |
 
-Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. To save screenshots, set `SCREENSHOTS` to a folder.
+Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. Tests with the real Claude CLI and a stand-in API are `e2e-cli/*.test.mjs`, run with `npm run test:cli`. Read the safety rules in `docs/REAL_CLI_TESTS.md` before changing them. To save screenshots, set `SCREENSHOTS` to a folder.
 
 `spikes/` holds throwaway experiments. Learn from them, but do not build on them.
 
