@@ -45,14 +45,14 @@ describe('parseSessions', () => {
       status: 'waiting', state: 'blocked', waitingFor: 'permission prompt'
     }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: 'abc12345', state: 'blocked', live: true, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, subagents: []
+      ...base, id: 'abc12345', state: 'blocked', live: true, archived: false, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, subagents: []
     }])
   })
 
   it('reads a terminal session, which has no id', () => {
     const raw = { ...base, kind: 'interactive', startedAt: 1_700_000_000_000, status: 'busy' }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: null, state: 'working', live: true, waitingFor: null, startedAt: 1_700_000_000_000, subagents: []
+      ...base, id: null, state: 'working', live: true, archived: false, waitingFor: null, startedAt: 1_700_000_000_000, subagents: []
     }])
   })
 

@@ -1,0 +1,81 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Session, Snapshot } from '../shared/sessions'
+import { Archive } from './archive'
+import { SessionWatcher } from './watcher'
+
+const session = (sessionId: string, live = false): Session => ({
+  sessionId, id: null, name: 'n', cwd: 'C:\\dev', state: 'done', live, archived: false, waitingFor: null, startedAt: null, subagents: []
+})
+const reads = (...sessions: Session[]) => async (): Promise<Snapshot> => ({ ok: true, sessions })
+const archivedIn = (snapshot: Snapshot) => snapshot.ok && snapshot.sessions.filter((s) => s.archived).map((s) => s.sessionId)
+
+let folder: string
+let file: string
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'archive-test-'))
+  file = join(folder, 'new folder', 'archive.json')
+})
+afterEach(() => rmSync(folder, { recursive: true }))
+
+describe('Archive', () => {
+  it('remembers archived sessions after a restart', async () => {
+    new Archive(file).set('a', true)
+    new Archive(file).set('b', true)
+    const archive = new Archive(file)
+    archive.set('a', false)
+    expect(archivedIn(await new Archive(file).read(reads(session('a'), session('b'))))).toEqual(['b'])
+  })
+
+  it('puts a session that runs again back on the board for good', async () => {
+    const archive = new Archive(file)
+    archive.set('a', true)
+    expect(archivedIn(await archive.read(reads(session('a', true))))).toEqual([])
+    expect(archivedIn(await new Archive(file).read(reads(session('a'))))).toEqual([])
+  })
+
+  it('ignores a read that began before the session was archived', async () => {
+    const archive = new Archive(file)
+    const snapshot = await archive.read(async () => {
+      archive.set('a', true)
+      return { ok: true, sessions: [session('a', true)] }
+    })
+    expect(archivedIn(snapshot)).toEqual(['a'])
+  })
+
+  it('starts empty if its file is damaged', async () => {
+    new Archive(file).set('a', true)
+    for (const damaged of ['["a"', '{"a":1}']) {
+      writeFileSync(file, damaged)
+      expect(archivedIn(await new Archive(file).read(reads(session('a'))))).toEqual([])
+    }
+  })
+
+  it('changes nothing if it cannot save', async () => {
+    writeFileSync(join(folder, 'not a folder'), '')
+    const archive = new Archive(join(folder, 'not a folder', 'archive.json'))
+    expect(() => archive.set('a', true)).toThrow()
+    expect(archivedIn(await archive.read(reads(session('a'))))).toEqual([])
+  })
+
+  it('saves nothing without a file, and passes on failed reads', async () => {
+    const archive = new Archive(null)
+    archive.set('a', true)
+    expect(archivedIn(await archive.read(reads(session('a'))))).toEqual(['a'])
+    const failed: Snapshot = { ok: false, error: 'list-failed', detail: 'x' }
+    expect(await archive.read(async () => failed)).toBe(failed)
+  })
+})
+
+it('reports an archived session without waiting for a read', async () => {
+  const onChange = vi.fn()
+  const watcher = new SessionWatcher(reads(session('a'), session('b')), onChange, () => 60_000)
+  watcher.start()
+  await vi.waitFor(() => expect(onChange).toHaveBeenCalledOnce())
+  watcher.setArchived('a', true)
+  watcher.stop()
+  expect(archivedIn(onChange.mock.lastCall![0])).toEqual(['a'])
+  expect(watcher.sessions.map((s) => s.archived)).toEqual([true, false])
+})

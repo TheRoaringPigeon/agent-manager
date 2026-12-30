@@ -35,6 +35,14 @@ export class SessionWatcher {
     void this.tick()
   }
 
+  /** Reports a change the app itself made, without waiting for a read. */
+  setArchived(sessionId: string, archived: boolean): void {
+    this.sessions = this.sessions.map((s) => (s.sessionId === sessionId ? { ...s, archived } : s))
+    if (!this.latest?.ok) return
+    this.latest = { ok: true, sessions: this.sessions }
+    this.onChange(this.latest)
+  }
+
   /** The next read is scheduled only after this one ends, so slow reads never pile up. */
   private async tick(): Promise<void> {
     this.timer = undefined

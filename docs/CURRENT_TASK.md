@@ -2,9 +2,9 @@
 
 **Phase:** 6. Polish
 
-**Now:** nothing in progress. Everything finished so far is on `main`, through pull requests #1 to #6.
+**Now:** archiving sessions is built, checked and reviewed on `feat/archive`, with no pull request yet. The behaviour is in `docs/DECISIONS.md`.
 
-**Next:** the user picks the next item from phase 6: alerts, the new badge, archiving, the side panel, the installer or CI.
+**Next:** the user picks the next item from phase 6: alerts, the new badge, the side panel, the installer or CI.
 
 **Blocked on:** nothing.
 
@@ -53,6 +53,13 @@
 
 - electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. `src/main/environment.ts` removes it at startup.
 - Only VS Code was tested for real. Cursor, Windsurf and VS Code Insiders are listed too, but were not installed here.
+
+## What trying archive commands found (Claude Code 2.1.358, Windows)
+
+- `claude rm <id>` takes a stopped session off the list and keeps its conversation. A second `rm` fails with "No session matching".
+- `claude --bg --resume <session-id>` brings it back with the same ids, but running and `state: blocked`, so it would show under Needs you. It must run in the session's own folder.
+- Stopping it again at once gives `state: stopped` and loses its name. The original state, such as `done`, is not brought back.
+- Resuming a conversation that does not exist does not fail. It makes an empty session with that id.
 
 ## Still to check
 

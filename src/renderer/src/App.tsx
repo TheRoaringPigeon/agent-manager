@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { groupByFolder } from '../../shared/workspaces'
 import type { Session, Snapshot } from '../../shared/sessions'
-import { Board } from './Board'
+import { Archived } from './Archived'
+import { Board, plural } from './Board'
 import { NewSession } from './NewSession'
 import { SessionView } from './SessionView'
 import { terminalId, viewKey } from './viewKey'
@@ -52,18 +54,71 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
   // Remembered, so that reloading the page opens the same terminal again.
   const [openKey, setOpenKey] = useState(() => sessionStorage.getItem(OPEN))
   const [choosing, setChoosing] = useState(false)
-  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setOpenKey(key) }, [])
+  const [tab, setTab] = useState<'board' | 'archived'>('board')
+  /** The session just archived, until the user does something else, and why Undo failed. */
+  const [notice, setNotice] = useState<{ key: string; problem?: string } | null>(null)
+  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setNotice(null); setOpenKey(key) }, [])
   const close = useCallback(() => { sessionStorage.removeItem(OPEN); setOpenKey(null) }, [])
   const session = sessions.find((s) => viewKey(s) === openKey)
-  const startNew = () => setChoosing(true)
+  const newButton = <button className="primary" onClick={() => { setNotice(null); setChoosing(true) }}>New session</button>
+
+  const onBoard = sessions.filter((s) => !s.archived)
+  const archived = sessions.filter((s) => s.archived)
+  const undoable = archived.find((s) => viewKey(s) === notice?.key)
+  const show = (next: typeof tab) => { if (next !== tab) setNotice(null); setTab(next) }
+  const onArchived = (key: string) => {
+    setNotice({ key })
+    // Another session may have been opened meanwhile.
+    if (sessionStorage.getItem(OPEN) === key) close()
+  }
+  const undo = async (key: string) => {
+    const result = await window.agentManager.restoreSession(key)
+    setNotice((now) => (now?.key !== key ? now : result.ok ? null : { key, problem: result.detail }))
+  }
+
   return (
     <>
-      {sessions.length > 0
-        ? <Board sessions={sessions} onOpen={open} onNew={startNew} />
-        : <Message title="No Claude sessions yet" action={<button className="primary" onClick={startNew}>New session</button>} />}
+      {sessions.length === 0 ? <Message title="No Claude sessions yet" action={newButton} /> : (
+        <main className="board">
+          <header>
+            <h1>Agents</h1>
+            <nav>
+              <button aria-current={tab === 'board' ? 'page' : undefined} onClick={() => show('board')}>Board</button>
+              <button aria-current={tab === 'archived' ? 'page' : undefined} onClick={() => show('archived')}>
+                Archived <span className="count">{archived.length}</span>
+              </button>
+            </nav>
+            {tab === 'board' && <span>{plural(onBoard.length, 'session')} · {plural(groupByFolder(onBoard).length, 'folder')}</span>}
+            {newButton}
+          </header>
+          {/* Always present, because screen readers announce changes inside it. */}
+          <div role="status">
+            {undoable && notice && (
+              <Notice key={notice.key} name={undoable.name} problem={notice.problem}
+                onUndo={() => void undo(notice.key)} onDismiss={() => setNotice(null)} />
+            )}
+          </div>
+          {tab === 'board' ? <Board sessions={onBoard} onOpen={open} /> : <Archived sessions={archived} />}
+        </main>
+      )}
       {choosing && <NewSession sessions={sessions} onStarted={open} onClose={() => setChoosing(false)} />}
-      {openKey && <SessionView key={openKey} id={terminalId(openKey)} session={session} outOfDate={outOfDate} onClose={close} />}
+      {openKey && <SessionView key={openKey} id={terminalId(openKey)} session={session} outOfDate={outOfDate}
+        onArchived={() => onArchived(openKey)} onClose={close} />}
     </>
+  )
+}
+
+function Notice({ name, problem, onUndo, onDismiss }: { name: string; problem?: string; onUndo: () => void; onDismiss: () => void }) {
+  // The card that had focus is gone. This puts Undo next in line without a held key being able to press it.
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => ref.current!.focus(), [])
+  return (
+    <div className="notice" ref={ref} tabIndex={-1}>
+      <span>Archived <strong>{name}</strong></span>
+      {problem && <span className="problem">Could not restore it. {problem}</span>}
+      <button onClick={onUndo}>Undo</button>
+      <button onClick={onDismiss}>Dismiss</button>
+    </div>
   )
 }
 

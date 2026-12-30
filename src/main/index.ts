@@ -5,6 +5,7 @@ import { CHANNELS } from '../shared/sessions'
 import { claudeBackend } from './claude'
 import { demoBackend, demoIdes } from './demo'
 import { addActions } from './actions'
+import { Archive } from './archive'
 import { removeLauncherVariables } from './environment'
 import { installedIdes } from './ides'
 import { Terminal } from './terminal'
@@ -27,8 +28,9 @@ const pageUrl = devUrl ?? pathToFileURL(page).href
 let win: BrowserWindow | null = null
 
 const backend = demo ? demoBackend : claudeBackend
+const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive.json'))
 const watcher = new SessionWatcher(
-  backend.readSessions,
+  () => archive.read(backend.readSessions),
   (snapshot) => win?.webContents.send(CHANNELS.changed, snapshot),
   () => (win?.isVisible() && !win.isMinimized() ? VISIBLE_DELAY : HIDDEN_DELAY)
 )
@@ -96,7 +98,7 @@ if (!demo && !app.requestSingleInstanceLock()) {
     if (win?.isMinimized()) win.restore()
     win?.focus()
   })
-  addActions(ipcMain, { backend, ides: demo ? demoIdes : installedIdes, watcher, terminal, chooseFolder })
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, watcher, terminal, chooseFolder })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()

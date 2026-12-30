@@ -15,13 +15,17 @@ The CLI does not list subagents, so the app reads the files Claude Code keeps un
 Columns are Running, Needs you and Done. One ordered list defines each column's id, title and the session states it holds. Session state is worked out separately and never refers to columns, so columns can be added, removed or reordered in one place. A state no column claims goes to a visible fallback, so sessions never vanish.
 
 ## 2026-12-29: Archive is a tab, not a column
-Archiving takes a session off the board and lists it in a separate Archived tab, with search and Restore. It is manual only and not available while a session is running. The user first asked for a way to kill sessions they never want back. Archive does that job, because Claude keeps the conversation either way.
+Archiving takes a session off the board and lists it in a separate Archived tab, with search and Restore. It is manual only. The user first asked for a way to kill sessions they never want back. Archive does that job, because Claude keeps the conversation either way.
 
-The plan is to reuse the CLI: `claude rm <id>` to archive, and `claude --bg --resume <session-id>` to restore. Neither has been tried yet. To settle when building it:
-- The CLI may not list a session after `rm`, so the app probably has to remember archived ones itself.
-- `rm` also deletes a worktree that Claude made for the session, and refuses if that is not safe, such as with unpushed commits. Say so before archiving, and show a refusal instead of forcing it.
-- A finished session can still have a live program. Decide with the user whether Archive stops it first, or appears only once it is stopped.
-- Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. The tab must handle one that can no longer be restored.
+The app keeps its own list of archived sessions, in `archive.json` in its data folder, and hides them. Claude is not told, so they stay in `claude agents`. A stopped session has no running program, so hiding one costs no memory. `claude rm` was tried instead and rejected: it can delete the session's worktree, and restoring with `claude --bg --resume` starts the session, puts it under Needs you and can lose its name.
+
+How it behaves, as the user decided:
+- A session must be stopped first, in a separate step. Once it is, Archive takes the place of the Stop button. The app also asks Claude again, and refuses to archive a session that is still running.
+- When Stop turns into Archive while the session is open, Archive stays disabled for one second, so that a double click cannot do both. Focus does not move from one to the other.
+- There is no confirmation. After archiving, the board shows "Archived" with Undo. It stays until it is dismissed or the user does something else, and never expires by itself.
+- An archived session that starts running again, such as from a terminal, returns to the board by itself, so nothing runs unseen.
+
+Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. What an archived session does then has not been seen.
 
 ## 2026-12-29: Electron, TypeScript and React
 Running real Claude terminals in a Windows window is the hardest part, and VS Code's terminal uses the same pieces (xterm.js and node-pty). Python with pywebview was considered, but adds a second language and a local web server. Docker does not fit, because the app must launch Claude on Windows and reach local folders.

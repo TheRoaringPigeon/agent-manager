@@ -6,7 +6,7 @@ import { parseStartedId } from './parse'
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 
 const listed: Session = {
-  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, waitingFor: null, startedAt: null,
+  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, archived: false, waitingFor: null, startedAt: null,
   subagents: [{ id: 'a1', parentId: null, type: 'Explore', description: 'd', state: 'working' }]
 }
 // The latest read failed, but folders from the last good one still count.
@@ -25,14 +25,17 @@ const backend = {
 const ides = { list: () => [{ id: 'vscode', name: 'VS Code' }], open: vi.fn(async () => ({ ok: true as const })) }
 const terminal = { open: vi.fn(() => ({ ok: true as const })), end: vi.fn(), write: vi.fn(), resize: vi.fn(), close: vi.fn() }
 const refresh = vi.fn()
+const archive = { set: vi.fn() }
+const watcher = { latest: failed as Snapshot, sessions: [listed], refresh, setArchived: vi.fn() }
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
 
 beforeEach(() => {
   vi.clearAllMocks()
   handlers = new Map()
+  watcher.latest = failed
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, ides, terminal, watcher: { latest: failed, sessions: [listed], refresh }, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, archive, ides, terminal, watcher, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
@@ -102,6 +105,45 @@ describe('actions', () => {
     backend.stopSession.mockResolvedValueOnce({ ok: false, detail: 'x' } as never)
     expect(await call(CHANNELS.stop, '0000000a')).toEqual({ ok: false, detail: 'x' })
     expect(terminal.end).not.toHaveBeenCalled()
+  })
+
+  it('archives a session only if Claude says now that it is not running', async () => {
+    const answers = (next: Snapshot) => backend.readSessions.mockResolvedValueOnce(next)
+    for (const next of [failed, { ok: true, sessions: [] }, { ok: true, sessions: [listed] }] satisfies Snapshot[]) {
+      answers(next)
+      expect(await call(CHANNELS.archive, '0000000a')).toMatchObject({ ok: false })
+    }
+    expect(await call(CHANNELS.archive, '--help')).toMatchObject({ ok: false })
+    expect(archive.set).not.toHaveBeenCalled()
+    expect(refresh).not.toHaveBeenCalled()
+
+    answers({ ok: true, sessions: [{ ...listed, live: false }] })
+    expect(await call(CHANNELS.archive, '0000000a')).toEqual({ ok: true })
+    expect(archive.set).toHaveBeenCalledExactlyOnceWith('s', true)
+    expect(watcher.setArchived).toHaveBeenCalledExactlyOnceWith('s', true)
+  })
+
+  it('reads again after archiving only if the latest read failed', async () => {
+    const ended: Snapshot = { ok: true, sessions: [{ ...listed, live: false }] }
+    backend.readSessions.mockResolvedValueOnce(ended).mockResolvedValueOnce(ended)
+    watcher.latest = ended
+    expect(await call(CHANNELS.archive, '0000000a')).toEqual({ ok: true })
+    expect(refresh).not.toHaveBeenCalled()
+    watcher.latest = failed
+    expect(await call(CHANNELS.archive, '0000000a')).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it('restores only listed sessions, and says when it could not save', () => {
+    expect(call(CHANNELS.restore, '0000000a')).toMatchObject({ ok: false })
+    watcher.latest = { ok: true, sessions: [listed] }
+    expect(call(CHANNELS.restore, '0000000b')).toMatchObject({ ok: false })
+    expect(archive.set).not.toHaveBeenCalled()
+    archive.set.mockImplementationOnce(() => { throw new Error('disk full') })
+    expect(call(CHANNELS.restore, '0000000a')).toEqual({ ok: false, detail: 'disk full' })
+    expect(watcher.setArchived).not.toHaveBeenCalled()
+    expect(call(CHANNELS.restore, '0000000a')).toEqual({ ok: true })
+    expect(watcher.setArchived).toHaveBeenCalledExactlyOnceWith('s', false)
   })
 
   it('opens and stops a session', async () => {

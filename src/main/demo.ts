@@ -15,6 +15,7 @@ const session = (n: number, folder: string, name: string, rest: Partial<Session>
   cwd: `C:\\dev\\${folder}`,
   state: 'done',
   live: true,
+  archived: false,
   waitingFor: null,
   startedAt: startedAt - n * 17 * 60_000,
   subagents: [],

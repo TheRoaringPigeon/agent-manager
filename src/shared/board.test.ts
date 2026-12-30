@@ -5,7 +5,7 @@ import { timeAgo } from './time'
 import { groupByFolder } from './workspaces'
 
 const session = (cwd: string, startedAt = 0): Session =>
-  ({ sessionId: `${cwd}${startedAt}`, id: null, name: 'x', cwd, state: 'done', live: true, waitingFor: null, startedAt, subagents: [] })
+  ({ sessionId: `${cwd}${startedAt}`, id: null, name: 'x', cwd, state: 'done', live: true, archived: false, waitingFor: null, startedAt, subagents: [] })
 
 describe('columns', () => {
   it('puts each state in the agreed column', () => {

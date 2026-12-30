@@ -49,6 +49,7 @@ export function parseSessions(output: string): Session[] {
       name: text(raw.name) ?? 'Untitled session',
       state: stateOf(raw),
       live: isLive(raw),
+      archived: false,
       waitingFor: text(raw.waitingFor),
       startedAt: typeof raw.startedAt === 'number' ? raw.startedAt : null,
       subagents: []
