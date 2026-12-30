@@ -54,6 +54,10 @@ describe('actions', () => {
     expect(terminal.open).toHaveBeenCalledWith(TRUST_TERMINAL, { file: 'claude.exe', args: ['/exit'], cwd: listed.cwd }, size)
     call(CHANNELS.terminalInput, TRUST_TERMINAL, 'y')
     expect(terminal.write).toHaveBeenCalledWith(TRUST_TERMINAL, 'y')
+    call(CHANNELS.terminalResize, TRUST_TERMINAL, size)
+    expect(terminal.resize).toHaveBeenCalledWith(TRUST_TERMINAL, size)
+    call(CHANNELS.terminalClose, TRUST_TERMINAL)
+    expect(terminal.close).toHaveBeenCalledWith(TRUST_TERMINAL)
     expect(call(CHANNELS.terminalOpen, TRUST_TERMINAL, size)).toMatchObject({ ok: false })
   })
 

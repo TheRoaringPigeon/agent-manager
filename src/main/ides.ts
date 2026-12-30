@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Ide, Result } from '../shared/sessions'
 
@@ -39,7 +40,12 @@ export const installedIdes: Ides = {
     if (!path) return { ok: false, detail: 'It is not installed any more.' }
     try {
       // An IDE would open an empty window or offer to create it.
-      if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return { ok: false, detail: `This folder no longer exists: ${folder}` }
+      // Not statSync, which would freeze the app while Windows looks for an offline network share.
+      const found = await stat(folder).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return null
+        throw error
+      })
+      if (!found?.isDirectory()) return { ok: false, detail: `This folder no longer exists: ${folder}` }
       return await new Promise<Result>((done) => {
         // Detached and without shared input or output: it needs both to stay open when this app closes.
         const child = spawn(path, [folder], { detached: true, stdio: 'ignore', env: cleanEnv() })
