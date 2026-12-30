@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** planned on 2026-12-30. Nothing is built. Phase 1 decides whether the rest is possible.
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is next.
 
 ## Goal
 
@@ -26,6 +26,7 @@ These tests run the same `claude.exe` as the user's real sessions.
 - `claude daemon stop --any` stops every session of its config folder. Never run it without that check.
 - Record the real session list before and after an experiment, and compare. Read it only, and never write its contents to the repo.
 - The fake server listens on 127.0.0.1 only, and only in tests. The app itself still opens no ports.
+- Remove `TERM_PROGRAM` and the `VSCODE_` variables. Otherwise first-run setup may offer to change the user's real terminal settings.
 - Use invented keys. A real key or token never goes into the repo, a test or a log.
 - Clean up only the processes and folders the test made.
 
@@ -33,11 +34,11 @@ These tests run the same `claude.exe` as the user's real sessions.
 
 On the user's computer, in `spikes/`. One real background session, in its own config folder, answered by the fake server. It should settle these questions, in this order:
 
-- [ ] Does `claude -p` get its reply from the fake server? This is the simplest case. Read https://code.claude.com/docs/en/llm-gateway-protocol first for what the server must answer.
-- [ ] Does a background session (`claude --bg`) work with an invented key? The documentation does not clearly say, and the app depends on it.
-- [ ] How are first-run setup, approval of the key and folder trust answered without a person? No documented way to skip them was found. The tests may have to answer them in a terminal, as the app's trust step does.
-- [ ] Can the fake server make a session run a command, ask a question, ask for permission, and finish? Compare what `claude agents --json --all` then reports with the tables in `docs/FINDINGS.md`.
-- [ ] Are the user's real sessions, settings and login untouched?
+- [x] Does `claude -p` get its reply from the fake server? This is the simplest case. Read https://code.claude.com/docs/en/llm-gateway-protocol first for what the server must answer.
+- [x] Does a background session (`claude --bg`) work with an invented key? The documentation does not clearly say, and the app depends on it.
+- [x] How are first-run setup, approval of the key and folder trust answered without a person? No documented way to skip them was found. The tests may have to answer them in a terminal, as the app's trust step does.
+- [x] Can the fake server make a session run a command, ask a question, ask for permission, and finish? Compare what `claude agents --json --all` then reports with the tables in `docs/FINDINGS.md`.
+- [x] Are the user's real sessions, settings and login untouched?
 
 **Done when** every question has an answer in `docs/FINDINGS.md`.
 
@@ -84,7 +85,7 @@ Use the same setup to answer these, and turn the answers into tests where that i
 
 ## What the documentation says
 
-Read on 2026-12-30. None of it has been tried. Points marked * come from a summary of a long page, so check the wording before relying on them.
+Read on 2026-12-30. `docs/FINDINGS.md` says which parts were then tried. Points marked * come from a summary of a long page, so check the wording before relying on them.
 
 | Topic | What it says | Page |
 |---|---|---|

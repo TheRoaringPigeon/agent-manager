@@ -2,6 +2,28 @@
 
 What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
+## What the fake API experiment found (Claude Code 2.1.358, Windows)
+
+The code is in `spikes/fake-api/`.
+
+- The real `claude.exe` works against a fake API on 127.0.0.1 with an invented key, both `claude -p` and `claude --bg`. The server only had to answer `POST /v1/messages`, streamed and not.
+- A new `CLAUDE_CONFIG_DIR` gave an empty session list and its own background service. `claude daemon stop --any` there stopped only its own sessions. The real session list, settings and login were the same afterwards.
+- **A small model decides `state`.** After a turn ends, Claude sends the end of the last message to a small model, which answers `working`, `blocked`, `done` or `failed` as JSON. So the state of an idle session is a judgement and can be wrong. When the answer was not valid JSON, finished sessions stayed `state: working`, `status: idle`.
+- Questions and permission prompts showed as `status: waiting` with `waitingFor`, as in the phase 2 table. New combinations, for background sessions:
+
+| Situation | `state` | `status` | `waitingFor` |
+|---|---|---|---|
+| Turn ended, judged to need the user | `blocked` | `idle` | |
+| Turn ended, judged to have failed | `failed` | `idle` | |
+| The API refused the request (error 400) | `failed` | `idle` | |
+
+- First run asks, in order: theme, approval of the key (No is selected), security notes, folder trust (No is selected).
+- In a VS Code terminal it also offers to change that terminal's settings, **outside the config folder**, with Yes selected. Removing `TERM_PROGRAM` and the `VSCODE_` variables avoided the question.
+- All of it can be prepared instead. In `.claude.json` in the config folder, set `hasCompletedOnboarding`, `customApiKeyResponses.approved` (the last 20 characters of the key) and `projects["C:/path/with/slashes"].hasTrustDialogAccepted`. This format is internal and may change.
+- Without approval of the key, `claude -p` still uses it, but a background session says "Not logged in" and waits as `blocked`.
+- With empty settings, background sessions started in auto mode: one command ran without asking, and another was refused because auto mode's safety check was unavailable. Setting `permissions.defaultMode` to `default` brought permission prompts back. Approving one through `claude attach` worked.
+- A session gets the PATH of the command that started it, even when the background service was already running with another PATH. This is how issue #12 happens.
+
 ## What alerts found (Windows 11, Electron 45)
 
 - Windows accepts notifications from the app without an installer or a Start menu shortcut, as long as it calls `setAppUserModelId`. Windows reported them as enabled and kept them in its notification history.
