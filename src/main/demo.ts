@@ -5,6 +5,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import type { Session } from '../shared/sessions'
 import type { Subagent, SubagentEntry } from '../shared/subagents'
 import type { Backend } from './backend'
+import type { Ides } from './ides'
 
 const startedAt = Date.now()
 const session = (n: number, folder: string, name: string, rest: Partial<Session>): Session => ({
@@ -135,4 +136,10 @@ export const demoBackend: Backend = {
     change(id, { live: false, ...(working && { state: 'stopped' }) })
     return { ok: true }
   }
+}
+
+/** Opens nothing. One always fails, to show how that looks. */
+export const demoIdes: Ides = {
+  list: () => [{ id: 'vscode', name: 'VS Code' }, { id: 'cursor', name: 'Cursor' }],
+  open: async (id, folder) => (id === 'cursor' ? { ok: false, detail: `This folder no longer exists: ${folder}` } : { ok: true })
 }

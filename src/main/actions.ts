@@ -1,11 +1,13 @@
 import type { IpcMain } from 'electron'
 import { CHANNELS, TRUST_TERMINAL, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
 import type { Backend } from './backend'
+import type { Ides } from './ides'
 import type { Terminal } from './terminal'
 import type { SessionWatcher } from './watcher'
 
 interface Parts {
   backend: Backend
+  ides: Ides
   watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'refresh'>
   terminal: Pick<Terminal, 'open' | 'end' | 'write' | 'resize' | 'close'>
   chooseFolder: () => Promise<string | null>
@@ -26,7 +28,7 @@ function isSize(value: unknown): value is TerminalSize {
 const refused = (detail: string) => ({ ok: false, detail }) as const
 
 /** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
-export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, watcher, terminal, chooseFolder }: Parts): void {
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, ides, watcher, terminal, chooseFolder }: Parts): void {
   const chosen = new Set<string>()
   const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
     && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
@@ -52,6 +54,15 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, watch
     if (result.ok) terminal.end(id)
     watcher.refresh()
     return result
+  })
+
+  ipc.handle(CHANNELS.ides, () => ides.list())
+
+  ipc.handle(CHANNELS.ideOpen, (_event, id: unknown, cwd: unknown): Result | Promise<Result> => {
+    // Only listed ones, because the id decides which program runs.
+    const ide = ides.list().find((i) => i.id === id)
+    if (!ide) return refused('It is not installed any more.')
+    return isKnownFolder(cwd) ? ides.open(ide.id, cwd) : refused('This folder is no longer listed.')
   })
 
   ipc.handle(CHANNELS.subagentOutput, async (_event, sessionId: unknown, id: unknown, size: unknown): Promise<OutputResult> => {

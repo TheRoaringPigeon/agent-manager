@@ -59,10 +59,10 @@ tbody th, td { padding: 12px 8px; vertical-align: top; }
 .message p { max-width: 60ch; color: var(--muted); }
 .message pre { max-width: 100%; max-height: 40vh; margin: 8px 0 0; padding: 12px; overflow: auto; border-radius: 8px; background: var(--raised); text-align: left; white-space: pre-wrap; }
 
-button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; cursor: pointer; }
-button:hover:not(:disabled) { border-color: var(--muted); }
+button, select { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; cursor: pointer; }
+button:hover:not(:disabled), select:hover { border-color: var(--muted); }
 button:disabled { opacity: 0.6; cursor: default; }
-button:focus-visible { outline: 2px solid #6cc4ee; outline-offset: 2px; }
+button:focus-visible, select:focus-visible { outline: 2px solid #6cc4ee; outline-offset: 2px; }
 .primary { border-color: transparent; background: #83d6a1; color: #14201a; font-weight: 600; }
 .board > header .primary { margin-left: auto; }
 
@@ -86,6 +86,9 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .session .path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .session button, .chip { flex: none; }
 .session .problem { max-height: 20vh; padding: 10px 16px; overflow: auto; }
+/* In narrow windows this crowds out the session's name and, with two or more IDEs, can push Close out of view.
+   The user decided on 2026-12-29 to leave that until the phase 6 side panel. */
+.ide { flex: none; display: flex; gap: 4px; }
 .chip { color: var(--tone); font-size: 12px; }
 .out-of-date { flex: none; color: #ffab6b; font-size: 12px; }
 /* Hides the gap but not the element, so that screen readers keep watching it. */

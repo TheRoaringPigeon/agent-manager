@@ -3,6 +3,7 @@ import { columnFor } from '../../shared/columns'
 import type { Session } from '../../shared/sessions'
 import { labelFor } from './labels'
 import { Modal } from './Modal'
+import { OpenInIde } from './OpenInIde'
 import { SubagentList, SubagentView } from './Subagents'
 import { TerminalPane } from './TerminalPane'
 
@@ -22,6 +23,8 @@ export function SessionView({ id, session, outOfDate, onClose }: {
   const [attempt, setAttempt] = useState(live ? 1 : 0)
   const [ended, setEnded] = useState(!live)
   const [problem, setProblem] = useState<string>()
+  // Separate, because opening an IDE says nothing about the session's own problem.
+  const [ideProblem, setIdeProblem] = useState<string>()
   const [stopping, setStopping] = useState(false)
   const [subagentId, setSubagentId] = useState<string | null>(null)
   const subagents = session?.subagents ?? []
@@ -77,10 +80,12 @@ export function SessionView({ id, session, outOfDate, onClose }: {
         <span className="out-of-date" role="status">{outOfDate && 'Status may be out of date'}</span>
         <h2>{name}</h2>
         <span className="path">{session?.cwd}</span>
+        {session && <OpenInIde cwd={session.cwd} onProblem={setIdeProblem} />}
         {live && id !== null && <button onClick={() => void stop()} disabled={stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>}
         <button onClick={onClose} title="Close (Ctrl+Shift+W). The session keeps running.">Close</button>
       </header>
       {problem && <p className="problem" role="alert">{problem}</p>}
+      {ideProblem && <p className="problem" role="alert">{ideProblem}</p>}
       <div className="columns">
         <div className="main" ref={main}>
           {/* The terminal stays open and keeps its size behind a subagent's output. */}

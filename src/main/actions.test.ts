@@ -22,6 +22,7 @@ const backend = {
   stopSession: vi.fn(async () => ({ ok: true as const })),
   readSubagentOutput: vi.fn(async () => null)
 }
+const ides = { list: () => [{ id: 'vscode', name: 'VS Code' }], open: vi.fn(async () => ({ ok: true as const })) }
 const terminal = { open: vi.fn(() => ({ ok: true as const })), end: vi.fn(), write: vi.fn(), resize: vi.fn(), close: vi.fn() }
 const refresh = vi.fn()
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
@@ -31,7 +32,7 @@ beforeEach(() => {
   handlers = new Map()
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, terminal, watcher: { latest: failed, sessions: [listed], refresh }, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, ides, terminal, watcher: { latest: failed, sessions: [listed], refresh }, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
@@ -72,6 +73,15 @@ describe('actions', () => {
     call(CHANNELS.terminalResize, '0000000a', bad)
     expect(terminal.open).not.toHaveBeenCalled()
     expect(terminal.resize).not.toHaveBeenCalled()
+  })
+
+  it('opens only listed folders, in installed IDEs', async () => {
+    for (const [ide, folder] of [['vscode', 'C:\\dev\\other'], ['vscode', '--help'], ['cursor', listed.cwd], [null, listed.cwd]]) {
+      expect(await call(CHANNELS.ideOpen, ide, folder)).toMatchObject({ ok: false })
+    }
+    expect(ides.open).not.toHaveBeenCalled()
+    expect(await call(CHANNELS.ideOpen, 'vscode', listed.cwd)).toEqual({ ok: true })
+    expect(ides.open).toHaveBeenCalledExactlyOnceWith('vscode', listed.cwd)
   })
 
   it('reads only listed subagents', async () => {

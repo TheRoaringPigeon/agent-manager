@@ -3,12 +3,19 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import { CHANNELS } from '../shared/sessions'
 import { claudeBackend } from './claude'
-import { demoBackend } from './demo'
+import { demoBackend, demoIdes } from './demo'
 import { addActions } from './actions'
+import { removeLauncherVariables } from './environment'
+import { installedIdes } from './ides'
 import { Terminal } from './terminal'
 import { SessionWatcher } from './watcher'
 
+// Before anything is started, so that no IDE, terminal or `claude` inherits them.
+removeLauncherVariables(process.env)
+
 const demo = process.argv.includes('--demo')
+// So that trying the demo, or testing with it, does not change what the real app remembers.
+if (demo) app.setPath('userData', join(app.getPath('temp'), 'agent-manager-demo'))
 // The demo reads from memory, so it can be quick, which keeps the window tests short.
 const VISIBLE_DELAY = demo ? 300 : 3_000
 const HIDDEN_DELAY = 10_000
@@ -89,7 +96,7 @@ if (!demo && !app.requestSingleInstanceLock()) {
     if (win?.isMinimized()) win.restore()
     win?.focus()
   })
-  addActions(ipcMain, { backend, watcher, terminal, chooseFolder })
+  addActions(ipcMain, { backend, ides: demo ? demoIdes : installedIdes, watcher, terminal, chooseFolder })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()
