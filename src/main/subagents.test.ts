@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nested } from '../shared/subagents'
-import { parseTranscript, readSubagentOutput, readSubagents } from './subagents'
+import { parseTranscript, readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 let projects: string
 let folder: string
@@ -28,6 +28,35 @@ beforeEach(() => {
   mkdirSync(folder, { recursive: true })
 })
 afterEach(() => rmSync(projects, { recursive: true, force: true }))
+
+describe('readTitle', () => {
+  const write = (...lines: object[]) =>
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join(''))
+
+  it('finds the title once Claude has written one', async () => {
+    expect(await readTitle('s-1', projects)).toBeNull()
+    write({ type: 'user', message: { content: 'Not an "ai-title"' } })
+    expect(await readTitle('s-1', projects)).toBeNull()
+    write({ type: 'ai-title', aiTitle: 'First' }, { type: 'ai-title', aiTitle: 'Better' }, { type: 'ai-title' })
+    expect(await readTitle('s-1', projects)).toBe('Better')
+  })
+
+  it('keeps the title it found, even if Claude writes another', async () => {
+    write({ type: 'ai-title', aiTitle: 'Found' })
+    expect(await readTitle('s-1', projects)).toBe('Found')
+    write({ type: 'ai-title', aiTitle: 'Later' })
+    expect(await readTitle('s-1', projects)).toBe('Found')
+  })
+
+  it('ignores a line that is still being written', async () => {
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), '{"type":"ai-title","aiTi')
+    expect(await readTitle('s-1', projects)).toBeNull()
+  })
+
+  it('does not look outside the projects folder', async () => {
+    expect(await readTitle('../s-1', projects)).toBeNull()
+  })
+})
 
 describe('readSubagents', () => {
   it('reads what each one is', async () => {

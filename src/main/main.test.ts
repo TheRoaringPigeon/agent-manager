@@ -15,8 +15,8 @@ vi.mock('node:child_process', () => ({
   })
 }))
 
-const readSubagents = vi.hoisted(() => vi.fn())
-vi.mock('./subagents', () => ({ readSubagents, readSubagentOutput: vi.fn() }))
+const { readSubagents, readTitle } = vi.hoisted(() => ({ readSubagents: vi.fn(), readTitle: vi.fn() }))
+vi.mock('./subagents', () => ({ readSubagents, readTitle, readSubagentOutput: vi.fn() }))
 
 const base = { sessionId: 's', cwd: 'C:\\dev\\app', name: 'n' }
 const stateOf = (raw: object) => parseSessions(JSON.stringify([{ ...base, ...raw }]))[0]?.state
@@ -130,6 +130,23 @@ describe('claudeBackend', () => {
       sessions: [{ sessionId: 'with', subagents: [subagent] }, { sessionId: 'without', subagents: [] }]
     })
     expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['agents', '--json', '--all'], expect.anything())
+  })
+
+  it('looks for a title only when Claude has not named the session', async () => {
+    readSubagents.mockResolvedValue([])
+    readTitle.mockImplementation(async (sessionId) => (sessionId === 'untitled' ? null : 'Title'))
+    const { name, ...unnamed } = base
+    execFile.mockResolvedValue({ stdout: JSON.stringify([
+      { ...unnamed, sessionId: 'unnamed' },
+      { ...base, sessionId: 'named-by-id', id: 'a1b2c3d4', name: 'a1b2c3d4' },
+      { ...unnamed, sessionId: 'untitled' },
+      { ...base, sessionId: 'named', id: 'b1b2c3d4' }
+    ]) })
+    expect(await claudeBackend.readSessions()).toMatchObject({
+      ok: true,
+      sessions: [{ name: 'Title' }, { name: 'Title' }, { name: 'Untitled session' }, { name }]
+    })
+    expect(readTitle.mock.calls).toEqual([['unnamed'], ['named-by-id'], ['untitled']])
   })
 
   it('attaches to a session by id', () => {

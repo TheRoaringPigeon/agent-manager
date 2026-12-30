@@ -61,6 +61,12 @@
 - Stopping it again at once gives `state: stopped` and loses its name. The original state, such as `done`, is not brought back.
 - Resuming a conversation that does not exist does not fail. It makes an empty session with that id.
 
+## What missing names found (Claude Code 2.1.358, Windows)
+
+- A session started without a prompt gets its title in the transcript during the first reply, as an `ai-title` line. In the one session looked at, `claude agents` had a `name` only from the second message. The app uses the title until then.
+- The later name can be worded slightly differently from the title.
+- A session that never got a message has neither, nor a transcript, so it stays "Untitled session".
+
 ## Still to check
 
 - What failed sessions report. Stopped ones report `state: stopped` and no `status`.

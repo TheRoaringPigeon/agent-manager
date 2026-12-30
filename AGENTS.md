@@ -14,7 +14,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 |---|---|
 | Finding and running `claude.exe`: list, attach, start, stop | `src/main/claude.ts` |
 | Reading Claude's output | `src/main/parse.ts` |
-| Reading subagents and their transcripts | `src/main/subagents.ts`, types and nesting in `src/shared/subagents.ts` |
+| Reading subagents, transcripts and session titles | `src/main/subagents.ts`, types and nesting in `src/shared/subagents.ts` |
 | How often sessions refresh | `src/main/watcher.ts`, delays in `src/main/index.ts` |
 | The window and its security settings | `src/main/index.ts` |
 | Handling and checking requests from the page | `src/main/actions.ts` |
