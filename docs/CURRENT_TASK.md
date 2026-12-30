@@ -1,10 +1,10 @@
 # Current task
 
-**Phase:** 6. Polish (not started)
+**Phase:** 6. Polish
 
-**Now:** phase 5 is built and checked against real sessions: cards count working subagents, and an open session lists its subagents and shows their output. Sessions from a normal terminal can be opened to watch theirs. It has had a debate review, and what that upheld is fixed.
+**Now:** starting a session in a folder Claude does not trust offers "Review and trust", which shows Claude's own prompt in the app. Checked with real Claude and debate reviewed.
 
-**Next:** pick the first item from phase 6.
+**Next:** open a session's project folder in the IDE.
 
 **Blocked on:** nothing.
 
@@ -27,7 +27,7 @@
 ## What phase 4 found (Claude Code 2.1.358, Windows)
 
 - `claude --bg` works without a prompt. The session waits as `state: blocked`, `status: idle`, named after its id until it gets a prompt.
-- In a folder Claude does not trust yet, `--bg` fails and asks the user to run `claude` there once. The app shows that message.
+- In a folder Claude does not trust yet, `--bg` fails and asks the user to run `claude` there once. The app offers to show Claude's trust prompt.
 - Stopping a finished session leaves `state: done` and removes `status`. A session that is just starting also has no `status`. `Session.live` in the app covers this.
 - `claude attach` resumes a session that is not running, so Resume is the same command as opening a terminal.
 - Shift+Enter must be sent as Escape then Enter for Claude to add a new line.
@@ -40,6 +40,13 @@
 - `finished` is missing while a subagent works and `true` when it ends. One interrupted by stopping the session may never get it, so the app also checks that the session is running and the transcript changed in the last 15 minutes.
 - While a subagent waits for permission, the session reports `state: blocked` and `waitingFor: permission prompt`, and the transcript is silent. The app then ignores the 15 minutes.
 - The final report is a call to a tool named `SubagentHandback`.
+
+## What the trust step found (Claude Code 2.1.358, Windows)
+
+- Trusting a folder covers plain folders inside it, including new ones, but not Git repositories inside it. Those need their own trust.
+- `claude "/exit"` in an untrusted folder shows the trust prompt, with No selected. It ends by itself after either answer, so the app then simply tries to start the session again.
+- In the home folder `--bg` always fails, with "Workspace not trusted. The home directory is trusted one session at a time". Trust there is never recorded, so the app shows that error and does not offer the prompt.
+- The app offers the prompt only when the `--bg` error says "Workspace not trusted. Run `claude` in … accept the trust prompt". If that wording changes, it shows the plain error instead.
 
 ## Still to check
 

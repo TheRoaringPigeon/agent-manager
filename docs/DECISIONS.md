@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-29: Trust is always Claude's own question
+When Claude does not trust a folder, the app shows Claude's prompt in a terminal and the user answers it. The app never answers it, and never edits `~/.claude.json`. Trusted files can run commands without asking, so each folder is the user's decision.
+
 ## 2026-12-29: Read subagents from Claude's own files
 The CLI does not list subagents, so the app reads the files Claude Code keeps under `~/.claude/projects`. Their format is internal and may change without notice. Only `src/main/subagents.ts` knows it, so a change there does not break the board. Files it cannot read at all are skipped, which hides those subagents. Renamed fields get default values, which can show wrong states or missing details. The worst is `finished`: without it, completed subagents show as working and later as stopped early. The app never writes there.
 

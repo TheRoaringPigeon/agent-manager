@@ -30,6 +30,7 @@ If this phase fails, revisit the stack before building more.
 - [x] View subagent output (watch only)
 
 ## 6. Polish
+- [x] Review and trust a new folder when starting a session in it
 - [ ] Alerts when a session needs you
 - [ ] New badge on unopened results
 - [ ] Archive list with search and Restore

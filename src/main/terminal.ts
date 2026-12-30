@@ -81,7 +81,7 @@ class Program {
   }
 }
 
-/** The one open terminal. Closing it only detaches: the session keeps running. */
+/** The one open terminal. Closing it ends its program. For a session that only detaches, and the session keeps running. */
 export class Terminal {
   private current: Program | null = null
 
@@ -91,7 +91,7 @@ export class Terminal {
     this.close()
     let pty: IPty
     try {
-      pty = spawn(command.file, command.args, { name: 'xterm-256color', cols, rows, cwd: homedir(), env: process.env })
+      pty = spawn(command.file, command.args, { name: 'xterm-256color', cols, rows, cwd: command.cwd ?? homedir(), env: process.env })
     } catch (error) {
       return { ok: false, detail: error instanceof Error ? error.message : String(error) }
     }

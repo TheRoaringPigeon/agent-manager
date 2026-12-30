@@ -4,6 +4,8 @@ import type { SubagentOutput } from '../shared/subagents'
 export interface Command {
   file: string
   args: string[]
+  /** The home folder if missing. */
+  cwd?: string
 }
 
 /** Where sessions come from and how to control them: the Claude CLI, or the demo. */
@@ -11,6 +13,8 @@ export interface Backend {
   readSessions(): Promise<Snapshot>
   /** The program that shows a session's terminal. */
   attachCommand(id: string): Command | { error: string }
+  /** The program that asks the user whether to trust a folder, and exits once they answer. */
+  trustCommand(cwd: string): Command | { error: string }
   startSession(cwd: string): Promise<StartResult>
   stopSession(id: string): Promise<Result>
   /** Null if the subagent's transcript still has the size given. */

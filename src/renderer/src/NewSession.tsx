@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Session } from '../../shared/sessions'
+import { TRUST_TERMINAL, type Session } from '../../shared/sessions'
 import { groupByFolder } from '../../shared/workspaces'
 import { Modal } from './Modal'
+import { TerminalPane } from './TerminalPane'
 
 export function NewSession({ sessions, onStarted, onClose }: {
   sessions: Session[]
@@ -10,14 +11,17 @@ export function NewSession({ sessions, onStarted, onClose }: {
 }) {
   const [starting, setStarting] = useState(false)
   const [problem, setProblem] = useState<string>()
+  /** A folder Claude does not trust yet, and whether its trust prompt is open. */
+  const [untrusted, setUntrusted] = useState<{ cwd: string; asking: boolean }>()
   const cancelled = useRef(false)
   useEffect(() => {
     cancelled.current = false
     return () => { cancelled.current = true }
   }, [])
 
-  const start = async (cwd: string | null) => {
+  const start = async (cwd: string | null, asked = false) => {
     if (!cwd) return
+    setUntrusted(undefined)
     setStarting(true)
     setProblem(undefined)
     const result = await window.agentManager.startSession(cwd)
@@ -28,7 +32,31 @@ export function NewSession({ sessions, onStarted, onClose }: {
     }
     setStarting(false)
     if (result.ok) onStarted(result.id)
-    else setProblem(result.detail)
+    else if (!result.untrusted) setProblem(result.detail)
+    else {
+      setUntrusted({ cwd, asking: false })
+      if (asked) setProblem('The folder is still not trusted, so no session was started.')
+    }
+  }
+
+  if (untrusted?.asking) {
+    const { cwd } = untrusted
+    return (
+      // The key gives this step its own dialog, so that focus starts in the terminal.
+      <Modal key="trust" className="new-session trust" label="Trust this folder?" onClose={onClose}>
+        <h2>Trust this folder?</h2>
+        <p>This is Claude's own question. Answer it below, and the session starts if you say yes.</p>
+        <TerminalPane
+          id={TRUST_TERMINAL} open={(size) => window.agentManager.openTrustPrompt(cwd, size)}
+          onEnd={(detail) => {
+            if (detail === undefined) return void start(cwd, true)
+            setUntrusted(undefined)
+            setProblem(detail)
+          }}
+        />
+        <div className="actions"><span /><button onClick={onClose}>Cancel</button></div>
+      </Modal>
+    )
   }
 
   return (
@@ -36,6 +64,14 @@ export function NewSession({ sessions, onStarted, onClose }: {
       <h2>New session</h2>
       <p>{starting ? 'Starting…' : 'Which folder should Claude work in?'}</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
+      {untrusted && (
+        <div className="untrusted" role="alert">
+          <strong>Claude does not trust this folder yet</strong>
+          <span className="path">{untrusted.cwd}</span>
+          <p>Once trusted, files in it can run commands on your computer without asking. Only trust folders whose contents you know.</p>
+          <button className="primary" autoFocus onClick={() => { setProblem(undefined); setUntrusted({ ...untrusted, asking: true }) }}>Review and trust…</button>
+        </div>
+      )}
       <ul>
         {groupByFolder(sessions).map((folder) => (
           <li key={folder.key}>

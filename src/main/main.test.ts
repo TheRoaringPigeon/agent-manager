@@ -135,6 +135,10 @@ describe('claudeBackend', () => {
     expect(claudeBackend.attachCommand('a1b2c3d4')).toEqual({ file: exe, args: ['attach', 'a1b2c3d4'] })
   })
 
+  it('asks about trust in the folder itself', () => {
+    expect(claudeBackend.trustCommand('C:\\dev\\app')).toEqual({ file: exe, args: ['/exit'], cwd: 'C:\\dev\\app' })
+  })
+
   it('starts a session in the chosen folder', async () => {
     execFile.mockResolvedValue({ stdout: '  claude attach a1b2c3d4    open in this terminal' })
     expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual({ ok: true, id: 'a1b2c3d4' })
@@ -148,12 +152,19 @@ describe('claudeBackend', () => {
   })
 
   it('reports what Claude said went wrong', async () => {
-    execFile.mockImplementation(async () => {
-      throw Object.assign(new Error('Command failed: claude.exe'), { stderr: 'Workspace not trusted.\n' })
+    const fails = (stderr: string) => execFile.mockImplementation(async () => {
+      throw Object.assign(new Error('Command failed: claude.exe'), { stderr: `${stderr}\n` })
     })
-    const refused = { ok: false, detail: 'Workspace not trusted.' }
-    expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual(refused)
+    const refused = { ok: false, detail: 'Workspace not trusted. Run `claude` in C:\\dev\\app once and accept the trust prompt, then retry.' }
+    fails(refused.detail)
+    expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual({ ...refused, untrusted: true })
     expect(await claudeBackend.stopSession('a1b2c3d4')).toEqual(refused)
+    // The trust prompt cannot help in the home folder.
+    const home = 'Workspace not trusted. The home directory is trusted one session at a time — start this from an interactive terminal there, or from a project directory.'
+    fails(home)
+    expect(await claudeBackend.startSession('C:\\Users\\someone')).toEqual({ ok: false, detail: home, untrusted: false })
+    execFile.mockRejectedValue(new Error('Something else'))
+    expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual({ ok: false, detail: 'Something else', untrusted: false })
   })
 })
 

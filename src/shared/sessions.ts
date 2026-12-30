@@ -28,12 +28,18 @@ export type Snapshot =
 
 export type Result = { ok: true } | { ok: false; detail: string }
 export type OutputResult = { ok: true; output: SubagentOutput | null } | { ok: false; detail: string }
-export type StartResult = { ok: true; id: string } | { ok: false; detail: string }
+export type StartResult =
+  | { ok: true; id: string }
+  /** `untrusted` if Claude wants the user to trust the folder first. */
+  | { ok: false; detail: string; untrusted?: boolean }
 
 export interface TerminalSize {
   cols: number
   rows: number
 }
+
+/** Names the terminal that shows Claude's trust prompt, in place of a session's short id. */
+export const TRUST_TERMINAL = 'trust'
 
 /** Channel names shared by the main process and the preload script. */
 export const CHANNELS = {
@@ -44,6 +50,7 @@ export const CHANNELS = {
   chooseFolder: 'folders:choose',
   subagentOutput: 'subagents:output',
   terminalOpen: 'terminal:open',
+  terminalTrust: 'terminal:trust',
   terminalInput: 'terminal:input',
   terminalResize: 'terminal:resize',
   terminalClose: 'terminal:close',
@@ -67,6 +74,8 @@ export interface AgentManagerApi {
   readSubagent(sessionId: string, subagentId: string, size: number): Promise<OutputResult>
   /** Opens a session's terminal, closing any other. Resumes the session if it was not running. */
   openTerminal(id: string, size: TerminalSize): Promise<Result>
+  /** Opens Claude's own trust prompt for a folder as TRUST_TERMINAL, closing any other. It exits once answered. */
+  openTrustPrompt(cwd: string, size: TerminalSize): Promise<Result>
   sendInput(id: string, data: string): void
   resizeTerminal(id: string, size: TerminalSize): void
   /** Closes the terminal only. The session keeps running. */

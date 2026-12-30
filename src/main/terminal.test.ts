@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import type { IPty } from 'node-pty'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Terminal } from './terminal'
@@ -10,6 +11,7 @@ class FakePty {
   sizes: number[] = []
   kill = vi.fn()
   _agent = { exitCode: undefined as number | undefined, _conoutSocketWorker: { dispose: vi.fn() }, _getConsoleProcessList: async () => [1234] }
+  constructor(readonly cwd: string) {}
   private ready = false
   private queue: (() => void)[] = []
   private dataListeners = new Set<(data: string) => void>()
@@ -48,8 +50,8 @@ class FakePty {
 
 let ptys: FakePty[]
 vi.mock('node-pty', () => ({
-  spawn: () => {
-    const pty = new FakePty()
+  spawn: (_file: string, _args: string[], { cwd }: { cwd: string }) => {
+    const pty = new FakePty(cwd)
     ptys.push(pty)
     return pty as unknown as IPty
   }
@@ -68,6 +70,12 @@ beforeEach(() => {
   vi.clearAllMocks()
   ptys = []
   terminal = new Terminal(events)
+})
+
+it('runs a program in the folder it names, or else in the home folder', () => {
+  terminal.open('trust', { file: 'x', args: [], cwd: 'C:\\dev\\app' }, size(80))
+  expect(ptys.at(-1)!.cwd).toBe('C:\\dev\\app')
+  expect(open('a').cwd).toBe(homedir())
 })
 
 it('survives an early resize of a program that has already ended', async () => {
