@@ -23,14 +23,18 @@ function findClaude() {
 }
 
 /** Answers what Claude would ask on its first run. Its own format, which may change. */
-function prepare(config, work) {
+function prepare(config, work, url) {
   writeFileSync(join(config, '.claude.json'), JSON.stringify({
     hasCompletedOnboarding: true,
     customApiKeyResponses: { approved: [KEY.slice(-20)], rejected: [] },
     projects: { [work.replaceAll('\\', '/')]: { hasTrustDialogAccepted: true } }
   }))
   // Without a mode, sessions start in auto mode, which needs a safety check that the stand-in API does not answer.
-  writeFileSync(join(config, 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(where.exe:*)'] } }))
+  // The address is here too, because Claude refuses to resume a session if it was only in the environment.
+  writeFileSync(join(config, 'settings.json'), JSON.stringify({
+    env: { ANTHROPIC_BASE_URL: url },
+    permissions: { defaultMode: 'default', allow: ['Bash(where.exe:*)'] }
+  }))
 }
 
 function isolated(root, config, url) {
@@ -50,8 +54,8 @@ export async function checkRealClaude(run) {
   const work = join(root, 'work')
   mkdirSync(config)
   mkdirSync(work)
-  prepare(config, work)
   const api = await startApi()
+  prepare(config, work, api.url)
   const env = isolated(root, config, api.url)
   /** Runs claude.exe itself. The check stands before every command, because without the folder it would act on the user's sessions. */
   const claude = async (...args) => {
@@ -59,6 +63,7 @@ export async function checkRealClaude(run) {
     return (await promisify(execFile)(claudePath, args, { env, cwd: work, timeout: 20_000, windowsHide: true })).stdout
   }
   let app
+  let failed = false
   try {
     assert.deepEqual(JSON.parse(await claude('agents', '--json', '--all')), [], 'Claude starts without sessions')
     app = await _electron.launch({ executablePath: electronPath, args: ['.', `--user-data-dir=${join(root, 'app')}`], env })
@@ -72,6 +77,7 @@ export async function checkRealClaude(run) {
     }, work)
     await run({ app, page, api, claude, work })
   } catch (error) {
+    failed = true
     // Only invented sessions can be on it. Each part gets 2 seconds, because a frozen app never answers.
     const ask = (question) => Promise.race([question, wait(2_000, 'No answer')]).catch((e) => e.message)
     const [main, screen, sessions] = await Promise.all([
@@ -85,17 +91,18 @@ export async function checkRealClaude(run) {
     await app?.close()
     await claude('daemon', 'stop', '--any').catch((error) => console.error(`Claude's background service may still run: ${error.message}`))
     await api.close()
-    await remove(root)
+    // The test's own error matters more.
+    await remove(root).catch((error) => { if (!failed) throw error; console.error(error.message) })
   }
 }
 
-/** Windows keeps files locked for a moment after their program ends. */
+/** Something keeps the work folder open for a while after Claude has stopped, for longer when the computer is busy. */
 async function remove(folder) {
-  for (let left = 20; ; left--) {
+  for (const end = Date.now() + 30_000; ;) {
     try {
       return rmSync(folder, { recursive: true, force: true })
     } catch (error) {
-      if (left === 0) return console.error(`Left behind: ${folder}: ${error.message}`)
+      if (Date.now() > end) throw new Error(`Left behind, because something still uses it: ${folder}`, { cause: error })
       await wait(250)
     }
   }

@@ -55,9 +55,13 @@ function refuse(res, status, type) {
   res.end(JSON.stringify({ type: 'error', error: { type, message: 'Refused by the stand-in API' } }))
 }
 
-/** Listens on this computer only. `results` collects what the commands printed, as Claude reported it. */
+/**
+ * Listens on this computer only. `results` collects what the commands printed, as Claude reported it. `heard()` is
+ * everything the user had said in the conversation that Claude sent last.
+ */
 export async function startApi() {
   const results = []
+  let heard = ''
   const seen = new Set()
   const server = http.createServer(async (req, res) => {
     let body = ''
@@ -72,6 +76,7 @@ export async function startApi() {
       seen.add(block.tool_use_id)
       results.push(typeof block.content === 'string' ? block.content : textOf(block.content ?? []))
     }
+    if (request.tools?.length) heard = textOf((request.messages ?? []).filter((m) => m.role === 'user').flatMap(blocksOf))
     const reply = choose(request)
     if (reply.refused) refuse(res, 400, 'invalid_request_error')
     else if (request.stream) stream(res, request.model, reply)
@@ -81,6 +86,7 @@ export async function startApi() {
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     results,
+    heard: () => heard,
     close: () => new Promise((done) => { server.close(done); server.closeAllConnections() })
   }
 }
