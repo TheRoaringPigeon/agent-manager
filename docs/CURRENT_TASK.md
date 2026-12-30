@@ -1,10 +1,10 @@
 # Current task
 
-**Phase:** 5. Subagents (not started)
+**Phase:** 6. Polish (not started)
 
-**Now:** phase 4 is built and checked against real sessions: open a card's terminal, New session, Stop and Resume. It has been through a debate review, with the findings fixed.
+**Now:** phase 5 is built and checked against real sessions: cards count working subagents, and an open session lists its subagents and shows their output. Sessions from a normal terminal can be opened to watch theirs. It has had a debate review, and what that upheld is fixed.
 
-**Next:** show subagents under their supervisor session.
+**Next:** pick the first item from phase 6.
 
 **Blocked on:** nothing.
 
@@ -35,11 +35,17 @@
 - node-pty queues a resize or kill made before a program's first output, and errors from that queue crash the app. Its `kill()` also ends the old process id 5 seconds later. `src/main/terminal.ts` works around both, so check them when updating node-pty.
 - Closing a console within about 40 ms of its first output makes the app freeze later, when it quits. That output is only Windows starting the console. The app waits 500 ms before closing one, and waits for closed terminals before it quits. `e2e/quit.test.mjs` tries this, but the freeze was never certain, so one pass proves little.
 
+## What phase 5 found (Claude Code 2.1.358, Windows)
+
+- Subagents started by other subagents are in the same folder. Their `.meta.json` has `parentAgentId`.
+- `finished` is missing while a subagent works and `true` when it ends. One interrupted by stopping the session may never get it, so the app also checks that the session is running and the transcript changed in the last 15 minutes.
+- While a subagent waits for permission, the session reports `state: blocked` and `waitingFor: permission prompt`, and the transcript is silent. The app then ignores the 15 minutes.
+- The final report is a call to a tool named `SubagentHandback`.
+
 ## Still to check
 
 - What failed sessions report. Stopped ones report `state: stopped` and no `status`.
 - What a normal terminal session reports while waiting for input.
-- Whether subagents that start their own subagents appear in the same folder.
 
 ## Requirements from the spike review
 

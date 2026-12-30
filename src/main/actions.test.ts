@@ -6,7 +6,8 @@ import { parseStartedId } from './parse'
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 
 const listed: Session = {
-  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, waitingFor: null, startedAt: null
+  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, waitingFor: null, startedAt: null,
+  subagents: [{ id: 'a1', parentId: null, type: 'Explore', description: 'd', state: 'working' }]
 }
 // The latest read failed, but folders from the last good one still count.
 const failed: Snapshot = { ok: false, error: 'list-failed', detail: 'x' }
@@ -17,7 +18,8 @@ const backend = {
   readSessions: vi.fn(),
   attachCommand: vi.fn((id: string) => ({ file: 'claude.exe', args: ['attach', id] })),
   startSession: vi.fn(async () => ({ ok: true as const, id: '0000000b' })),
-  stopSession: vi.fn(async () => ({ ok: true as const }))
+  stopSession: vi.fn(async () => ({ ok: true as const })),
+  readSubagentOutput: vi.fn(async () => null)
 }
 const terminal = { open: vi.fn(() => ({ ok: true as const })), end: vi.fn(), write: vi.fn(), resize: vi.fn(), close: vi.fn() }
 const refresh = vi.fn()
@@ -58,6 +60,16 @@ describe('actions', () => {
     call(CHANNELS.terminalResize, '0000000a', bad)
     expect(terminal.open).not.toHaveBeenCalled()
     expect(terminal.resize).not.toHaveBeenCalled()
+  })
+
+  it('reads only listed subagents', async () => {
+    expect(await call(CHANNELS.subagentOutput, 's', 'a1', 0)).toEqual({ ok: true, output: null })
+    for (const [session, id] of [['s', '../a1'], ['s', 'a2'], ['..', 'a1'], [null, 'a1'], ['s', undefined]]) {
+      expect(await call(CHANNELS.subagentOutput, session, id, 0)).toMatchObject({ ok: false })
+    }
+    expect(backend.readSubagentOutput).toHaveBeenCalledOnce()
+    backend.readSubagentOutput.mockRejectedValueOnce(new Error('gone'))
+    expect(await call(CHANNELS.subagentOutput, 's', 'a1', 0)).toEqual({ ok: false, detail: 'gone' })
   })
 
   it('keeps the terminal open when stopping fails', async () => {

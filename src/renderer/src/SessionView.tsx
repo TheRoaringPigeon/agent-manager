@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { columnFor } from '../../shared/columns'
 import type { Session } from '../../shared/sessions'
 import { labelFor } from './labels'
 import { Modal } from './Modal'
+import { SubagentList, SubagentView } from './Subagents'
 import { TerminalPane } from './TerminalPane'
 
-/** One session, open over the board. `session` is missing until a new one is first listed. */
+/** One session, open over the board. `session` is missing until a new one is first listed, or once it is gone. */
 export function SessionView({ id, session, outOfDate, onClose }: {
-  id: string
+  /** Null if the session belongs to another terminal. Then only its subagents can be watched. */
+  id: string | null
   session: Session | undefined
   /** True while the session list cannot be read. */
   outOfDate: boolean
@@ -21,18 +23,36 @@ export function SessionView({ id, session, outOfDate, onClose }: {
   const [ended, setEnded] = useState(!live)
   const [problem, setProblem] = useState<string>()
   const [stopping, setStopping] = useState(false)
+  const [subagentId, setSubagentId] = useState<string | null>(null)
+  const subagents = session?.subagents ?? []
+  const subagent = subagents.find((s) => s.id === subagentId)
+  const watching = subagent !== undefined
+  const main = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (watching) return
+    const find = (selector: string) => main.current!.querySelector<HTMLElement>(selector)
+    // An ended terminal is still there, but only the button is of use then.
+    const target = find('.primary') ?? find('.xterm-helper-textarea')
+    target?.focus()
+  }, [watching])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'w') {
         event.preventDefault()
         onClose()
+      } else if (watching && event.key === 'Escape') {
+        // Goes back to the session instead of closing it, wherever focus is.
+        event.preventDefault()
+        setSubagentId(null)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, watching])
 
+  const name = session?.name ?? (id === null ? 'Session ended' : 'New session')
   const connect = () => {
     setProblem(undefined)
     setEnded(false)
@@ -40,6 +60,7 @@ export function SessionView({ id, session, outOfDate, onClose }: {
     setAttempt((n) => n + 1)
   }
   const stop = async () => {
+    if (id === null) return
     setStopping(true)
     const result = await window.agentManager.stopSession(id)
     setStopping(false)
@@ -48,25 +69,40 @@ export function SessionView({ id, session, outOfDate, onClose }: {
   }
 
   return (
-    <Modal className="session" label={session?.name ?? 'New session'} onClose={onClose}>
+    <Modal className="session" label={name} onClose={onClose}>
       <header>
         {session && <span className={`chip tone-${columnFor(session.state).tone}`}><span className="dot" />{labelFor(session)}</span>}
         {/* Always present, because screen readers announce changes inside it. The board's warning is covered by this
             dialog, and is too tall to repeat here without resizing the terminal. */}
         <span className="out-of-date" role="status">{outOfDate && 'Status may be out of date'}</span>
-        <h2>{session?.name ?? 'New session'}</h2>
+        <h2>{name}</h2>
         <span className="path">{session?.cwd}</span>
-        {live && <button onClick={() => void stop()} disabled={stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>}
+        {live && id !== null && <button onClick={() => void stop()} disabled={stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>}
         <button onClick={onClose} title="Close (Ctrl+Shift+W). The session keeps running.">Close</button>
       </header>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {attempt > 0 && <TerminalPane key={attempt} id={id} onEnd={(detail) => { setEnded(true); setProblem(detail) }} />}
-      {ended && (
-        <footer>
-          <span>{live ? 'The terminal closed.' : 'This session is not running. Its conversation is kept.'}</span>
-          <button className="primary" autoFocus onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>
-        </footer>
-      )}
+      <div className="columns">
+        <div className="main" ref={main}>
+          {/* The terminal stays open and keeps its size behind a subagent's output. */}
+          <div className="terminal-area" inert={watching}>
+            {id === null && <p className="elsewhere">{session
+              ? 'This session is open in another terminal, so here you can only watch its subagents.'
+              : 'This session has ended in its own terminal.'}</p>}
+            {id !== null && attempt > 0 && <TerminalPane key={attempt} id={id} onEnd={(detail) => { setEnded(true); setProblem(detail) }} />}
+          </div>
+          {subagent && session && (
+            <SubagentView key={subagent.id} sessionId={session.sessionId} subagent={subagent} onClose={() => setSubagentId(null)} />
+          )}
+          {id !== null && ended && (
+            <footer>
+              <span>{live ? 'The terminal closed.' : 'This session is not running. Its conversation is kept.'}</span>
+              {/* Does not take focus from a subagent's output that is being read. */}
+              <button className="primary" autoFocus={!watching} onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>
+            </footer>
+          )}
+        </div>
+        {subagents.length > 0 && <SubagentList subagents={subagents} openId={subagentId} onOpen={setSubagentId} />}
+      </div>
     </Modal>
   )
 }

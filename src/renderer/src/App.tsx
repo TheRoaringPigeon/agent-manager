@@ -3,6 +3,7 @@ import type { Session, Snapshot } from '../../shared/sessions'
 import { Board } from './Board'
 import { NewSession } from './NewSession'
 import { SessionView } from './SessionView'
+import { terminalId, viewKey } from './viewKey'
 
 type Failure = Extract<Snapshot, { ok: false }>
 
@@ -49,10 +50,11 @@ const OPEN = 'open-session'
 
 function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boolean }) {
   // Remembered, so that reloading the page opens the same terminal again.
-  const [openId, setOpenId] = useState(() => sessionStorage.getItem(OPEN))
+  const [openKey, setOpenKey] = useState(() => sessionStorage.getItem(OPEN))
   const [choosing, setChoosing] = useState(false)
-  const open = useCallback((id: string) => { sessionStorage.setItem(OPEN, id); setChoosing(false); setOpenId(id) }, [])
-  const close = useCallback(() => { sessionStorage.removeItem(OPEN); setOpenId(null) }, [])
+  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setOpenKey(key) }, [])
+  const close = useCallback(() => { sessionStorage.removeItem(OPEN); setOpenKey(null) }, [])
+  const session = sessions.find((s) => viewKey(s) === openKey)
   const startNew = () => setChoosing(true)
   return (
     <>
@@ -60,7 +62,7 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
         ? <Board sessions={sessions} onOpen={open} onNew={startNew} />
         : <Message title="No Claude sessions yet" action={<button className="primary" onClick={startNew}>New session</button>} />}
       {choosing && <NewSession sessions={sessions} onStarted={open} onClose={() => setChoosing(false)} />}
-      {openId && <SessionView key={openId} id={openId} session={sessions.find((s) => s.id === openId)} outOfDate={outOfDate} onClose={close} />}
+      {openKey && <SessionView key={openKey} id={terminalId(openKey)} session={session} outOfDate={outOfDate} onClose={close} />}
     </>
   )
 }

@@ -1,5 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Session } from '../shared/sessions'
+import type { Subagent, SubagentEntry } from '../shared/subagents'
 import type { Backend } from './backend'
 
 const startedAt = Date.now()
@@ -12,16 +13,30 @@ const session = (n: number, folder: string, name: string, rest: Partial<Session>
   live: true,
   waitingFor: null,
   startedAt: startedAt - n * 17 * 60_000,
+  subagents: [],
   ...rest
 })
 
+const subagent = (id: string, type: string, description: string, state: Subagent['state'], parentId: string | null = null): Subagent =>
+  ({ id, type, description, state, parentId })
+
 let sessions: Session[] = [
-  session(1, 'recipe-box', 'Add search to the recipe list', { state: 'working' }),
+  session(1, 'recipe-box', 'Add search to the recipe list', {
+    state: 'working',
+    subagents: [
+      subagent('a1', 'Explore', 'Find where recipes are loaded', 'finished'),
+      subagent('a2', 'general-purpose', 'Build the search box', 'working'),
+      subagent('a3', 'general-purpose', 'Compare search libraries', 'stopped'),
+      subagent('a4', 'Explore', 'Check how other inputs are styled', 'working', 'a2')
+    ]
+  }),
   session(2, 'recipe-box', 'Choose a database', { state: 'blocked', waitingFor: 'input needed' }),
   session(3, 'recipe-box', 'Fix the broken image upload on large photos taken with a phone', {}),
   session(4, 'weather-station', 'Read the humidity sensor', { state: 'blocked', waitingFor: 'permission prompt' }),
   session(5, 'weather-station', 'Chart daily rainfall', { state: 'failed' }),
-  session(6, 'Weather-Station', 'Explain the logging setup', { state: 'working', id: null }),
+  session(6, 'Weather-Station', 'Explain the logging setup', {
+    state: 'working', id: null, subagents: [subagent('b1', 'Explore', 'List every log file', 'finished')]
+  }),
   session(7, 'notes', 'Tidy up old notes', { state: 'stopped', live: false }),
   session(8, 'notes', 'Session with a state we do not know', { state: 'unknown' })
 ]
@@ -29,6 +44,14 @@ let sessions: Session[] = [
 const change = (id: string, rest: Partial<Session>) => {
   sessions = sessions.map((s) => (s.id === id ? { ...s, ...rest } : s))
 }
+
+const OUTPUT: SubagentEntry[] = [
+  { kind: 'task', text: 'Find every place that loads recipes and say which one the list uses.' },
+  { kind: 'text', text: 'I will search for the loader first.' },
+  { kind: 'tool', name: 'Grep', summary: 'loadRecipes', result: 'src/list.ts:12\nsrc/print.ts:40', failed: false },
+  { kind: 'tool', name: 'Read', summary: 'src/lost.ts', result: 'File does not exist.', failed: true },
+  { kind: 'report', text: 'The list uses loadRecipes in src/list.ts. Printing has its own copy.' }
+]
 
 /** Stands in for Claude in a real terminal: repeats each line, and closes on "exit". */
 const PRETEND_CLAUDE = `
@@ -69,6 +92,16 @@ export const demoBackend: Backend = {
     const id = n.toString(16).padStart(8, '0')
     sessions = [...sessions, { ...session(n, '', 'New session', { state: 'blocked' }), id, cwd, startedAt: Date.now() }]
     return { ok: true, id }
+  },
+  async readSubagentOutput(_sessionId, subagentId, size) {
+    // The working one does another step every second.
+    const seconds = subagentId === 'a2' ? Math.floor((Date.now() - startedAt) / 1000) : 0
+    if (seconds + 1 === size) return null
+    const news = Array.from({ length: seconds }, (_, i): SubagentEntry[] => [
+      { kind: 'text', text: `Step ${i + 1} is done.` },
+      { kind: 'tool', name: 'Bash', summary: 'npm test', result: 'search box: passed\nrecipe list: passed', failed: false }
+    ]).flat()
+    return { size: seconds + 1, entries: subagentId === 'a2' ? [...OUTPUT.slice(0, 3), ...news] : OUTPUT }
   },
   async stopSession(id) {
     // Like Claude, only interrupted work counts as stopped.

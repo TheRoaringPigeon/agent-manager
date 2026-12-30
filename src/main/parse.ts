@@ -32,7 +32,7 @@ const ENDED: readonly SessionState[] = ['done', 'failed', 'stopped']
  */
 const isLive = (raw: Record<string, unknown>) => text(raw.status) !== null || !ENDED.includes(stateOf(raw))
 
-/** Reads the output of `claude agents --json --all`. Throws if it is not a JSON list. */
+/** Reads the output of `claude agents --json --all`, which leaves out subagents. Throws if it is not a JSON list. */
 export function parseSessions(output: string): Session[] {
   const list: unknown = JSON.parse(output)
   if (!Array.isArray(list)) throw new Error('Expected a list of sessions')
@@ -50,7 +50,8 @@ export function parseSessions(output: string): Session[] {
       state: stateOf(raw),
       live: isLive(raw),
       waitingFor: text(raw.waitingFor),
-      startedAt: typeof raw.startedAt === 'number' ? raw.startedAt : null
+      startedAt: typeof raw.startedAt === 'number' ? raw.startedAt : null,
+      subagents: []
     }]
   })
 }

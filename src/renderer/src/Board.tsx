@@ -4,6 +4,7 @@ import type { Session } from '../../shared/sessions'
 import { timeAgo } from '../../shared/time'
 import { groupByFolder } from '../../shared/workspaces'
 import { labelFor } from './labels'
+import { viewKey } from './viewKey'
 
 function useNow(): number {
   const [now, setNow] = useState(Date.now)
@@ -16,7 +17,7 @@ function useNow(): number {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export function Board({ sessions, onOpen, onNew }: { sessions: Session[]; onOpen: (id: string) => void; onNew: () => void }) {
+export function Board({ sessions, onOpen, onNew }: { sessions: Session[]; onOpen: (key: string) => void; onNew: () => void }) {
   const now = useNow()
   const columns = visibleColumns(sessions.map((s) => s.state))
   const workspaces = groupByFolder(sessions)
@@ -64,16 +65,17 @@ export function Board({ sessions, onOpen, onNew }: { sessions: Session[]; onOpen
   )
 }
 
-function Card({ session, now, onOpen }: { session: Session; now: number; onOpen: (id: string) => void }) {
-  const { id, name } = session
+function Card({ session, now, onOpen }: { session: Session; now: number; onOpen: (key: string) => void }) {
+  const working = session.subagents.filter((s) => s.state === 'working').length
   return (
     <article className={`card state-${session.state}`} title={session.name}>
-      <h2>{id ? <button onClick={() => onOpen(id)}>{name}</button> : name}</h2>
+      <h2><button onClick={() => onOpen(viewKey(session))}>{session.name}</button></h2>
       <p>
         <span className="label">{labelFor(session)}</span>
         {session.startedAt !== null && <span>started {timeAgo(session.startedAt, now)}</span>}
       </p>
-      {id === null && <p className="note">Open in another terminal</p>}
+      {working > 0 && <p className="note">{plural(working, 'subagent')} working</p>}
+      {session.id === null && <p className="note">Open in another terminal</p>}
     </article>
   )
 }

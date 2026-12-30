@@ -15,6 +15,9 @@ vi.mock('node:child_process', () => ({
   })
 }))
 
+const readSubagents = vi.hoisted(() => vi.fn())
+vi.mock('./subagents', () => ({ readSubagents, readSubagentOutput: vi.fn() }))
+
 const base = { sessionId: 's', cwd: 'C:\\dev\\app', name: 'n' }
 const stateOf = (raw: object) => parseSessions(JSON.stringify([{ ...base, ...raw }]))[0]?.state
 
@@ -42,14 +45,14 @@ describe('parseSessions', () => {
       status: 'waiting', state: 'blocked', waitingFor: 'permission prompt'
     }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: 'abc12345', state: 'blocked', live: true, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000
+      ...base, id: 'abc12345', state: 'blocked', live: true, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, subagents: []
     }])
   })
 
   it('reads a terminal session, which has no id', () => {
     const raw = { ...base, kind: 'interactive', startedAt: 1_700_000_000_000, status: 'busy' }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: null, state: 'working', live: true, waitingFor: null, startedAt: 1_700_000_000_000
+      ...base, id: null, state: 'working', live: true, waitingFor: null, startedAt: 1_700_000_000_000, subagents: []
     }])
   })
 
@@ -116,6 +119,17 @@ describe('claudeBackend', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     rmSync(root, { recursive: true, force: true })
+  })
+
+  it('lists sessions with the subagents of each', async () => {
+    const subagent = { id: 'a', parentId: null, type: 'Explore', description: 'Look', state: 'working' }
+    readSubagents.mockImplementation(async ({ sessionId }) => (sessionId === 'with' ? [subagent] : []))
+    execFile.mockResolvedValue({ stdout: JSON.stringify([{ ...base, sessionId: 'with' }, { ...base, sessionId: 'without' }]) })
+    expect(await claudeBackend.readSessions()).toMatchObject({
+      ok: true,
+      sessions: [{ sessionId: 'with', subagents: [subagent] }, { sessionId: 'without', subagents: [] }]
+    })
+    expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['agents', '--json', '--all'], expect.anything())
   })
 
   it('attaches to a session by id', () => {

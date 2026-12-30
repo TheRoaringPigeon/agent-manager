@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-29: Read subagents from Claude's own files
+The CLI does not list subagents, so the app reads the files Claude Code keeps under `~/.claude/projects`. Their format is internal and may change without notice. Only `src/main/subagents.ts` knows it, so a change there does not break the board. Files it cannot read at all are skipped, which hides those subagents. Renamed fields get default values, which can show wrong states or missing details. The worst is `finished`: without it, completed subagents show as working and later as stopped early. The app never writes there.
+
 ## 2026-12-29: Board columns are configuration
 Columns are Running, Needs you and Done. One ordered list defines each column's id, title and the session states it holds. Session state is worked out separately and never refers to columns, so columns can be added, removed or reordered in one place. A state no column claims goes to a visible fallback, so sessions never vanish.
 

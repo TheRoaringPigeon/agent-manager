@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron'
-import { CHANNELS, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
+import { CHANNELS, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
 import type { Backend } from './backend'
 import type { Terminal } from './terminal'
 import type { SessionWatcher } from './watcher'
@@ -50,6 +50,17 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, watch
     if (result.ok) terminal.end(id)
     watcher.refresh()
     return result
+  })
+
+  ipc.handle(CHANNELS.subagentOutput, async (_event, sessionId: unknown, id: unknown, size: unknown): Promise<OutputResult> => {
+    // Only listed ones, because both ids become part of a file path.
+    const subagent = watcher.sessions.find((s) => s.sessionId === sessionId)?.subagents.find((s) => s.id === id)
+    if (!subagent || typeof sessionId !== 'string') return refused('This subagent is no longer listed.')
+    try {
+      return { ok: true, output: await backend.readSubagentOutput(sessionId, subagent.id, Number(size)) }
+    } catch (error) {
+      return refused(error instanceof Error ? error.message : String(error))
+    }
   })
 
   ipc.handle(CHANNELS.terminalOpen, (_event, id: unknown, size: unknown): Result => {

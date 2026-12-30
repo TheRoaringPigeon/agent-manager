@@ -1,0 +1,150 @@
+import { readdir, readFile, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import type { Session } from '../shared/sessions'
+import type { Subagent, SubagentEntry, SubagentOutput } from '../shared/subagents'
+
+// Claude Code's own files, whose format may change without notice. Only this file knows about it:
+//   ~/.claude/projects/<project>/<session id>/subagents/agent-<id>.meta.json  what it is
+//   ~/.claude/projects/<project>/<session id>/subagents/agent-<id>.jsonl      what it did
+
+const PROJECTS = join(homedir(), '.claude', 'projects')
+
+/** An interrupted subagent is never marked finished. Its commands can be silent for 10 minutes at most. */
+const SILENT_FOR = 15 * 60_000
+
+/** What a session waits for when it, or one of its subagents, wants permission. The subagent is silent until the user answers. */
+const PERMISSION = 'permission prompt'
+
+const MAX_TEXT = 20_000
+const MAX_RESULT = 2_000
+
+type Json = Record<string, unknown>
+const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
+const text = (value: unknown) => (typeof value === 'string' && value ? value : null)
+const cut = (value: string, max: number) => (value.length > max ? `${value.slice(0, max)}\n… (cut short)` : value)
+
+/** Finds the folder by session id, because how Claude names project folders is not documented. */
+async function findFolder(sessionId: string, projects: string): Promise<string | null> {
+  if (!/^[\w-]+$/.test(sessionId)) return null
+  for (const project of await readdir(projects).catch(() => [])) {
+    const folder = join(projects, project, sessionId, 'subagents')
+    if (await stat(folder).then((s) => s.isDirectory(), () => false)) return folder
+  }
+  return null
+}
+
+interface Found {
+  subagent: Subagent
+  startedAt: number
+  recent: boolean
+}
+
+async function readOne(folder: string, id: string, now: number): Promise<Found | null> {
+  try {
+    const meta: unknown = JSON.parse(await readFile(join(folder, `agent-${id}.meta.json`), 'utf8'))
+    if (!isObject(meta)) return null
+    const transcript = await stat(join(folder, `agent-${id}.jsonl`)).catch(() => null)
+    const type = text(meta.agentType) ?? 'subagent'
+    return {
+      subagent: {
+        id,
+        parentId: text(meta.parentAgentId),
+        type,
+        description: text(meta.description) ?? type,
+        state: meta.finished === true ? 'finished' : 'stopped'
+      },
+      startedAt: transcript?.birthtimeMs ?? now,
+      recent: !transcript || now - transcript.mtimeMs < SILENT_FOR
+    }
+  } catch {
+    // Being written, or in a format we do not know.
+    return null
+  }
+}
+
+/** A session's subagents, oldest first. */
+export async function readSubagents(session: Pick<Session, 'sessionId' | 'live' | 'waitingFor'>, projects = PROJECTS, now = Date.now()): Promise<Subagent[]> {
+  const folder = await findFolder(session.sessionId, projects)
+  if (!folder) return []
+  const ids = (await readdir(folder).catch(() => [])).flatMap((name) => /^agent-([\w-]+)\.meta\.json$/.exec(name)?.[1] ?? [])
+  const found = (await Promise.all(ids.map((id) => readOne(folder, id, now)))).filter((f) => f !== null)
+  if (session.live) {
+    const byId = new Map(found.map((f) => [f.subagent.id, f.subagent]))
+    for (const { subagent, recent } of found) {
+      // One that waits for its own subagent is silent, but still working.
+      let next = recent || session.waitingFor === PERMISSION ? subagent : undefined
+      while (next?.state === 'stopped') {
+        next.state = 'working'
+        next = byId.get(next.parentId ?? '')
+      }
+    }
+  }
+  return found.sort((a, b) => a.startedAt - b.startedAt).map((f) => f.subagent)
+}
+
+/** What a subagent has done so far. Null if its transcript still has the size given. */
+export async function readSubagentOutput(sessionId: string, id: string, size: number, projects = PROJECTS): Promise<SubagentOutput | null> {
+  const folder = await findFolder(sessionId, projects)
+  if (!folder || !/^[\w-]+$/.test(id)) throw new Error('This subagent has no output any more.')
+  const path = join(folder, `agent-${id}.jsonl`)
+  if ((await stat(path)).size === size) return null
+  const content = await readFile(path)
+  return { size: content.length, entries: parseTranscript(content.toString('utf8')) }
+}
+
+export function parseTranscript(content: string): SubagentEntry[] {
+  const entries: SubagentEntry[] = []
+  const tools = new Map<unknown, Extract<SubagentEntry, { kind: 'tool' }>>()
+  for (const line of content.split('\n')) {
+    const item = parseLine(line)
+    if (!item || !isObject(item.message)) continue
+    const said = item.message.content
+    if (item.type === 'user' && typeof said === 'string') {
+      // Later ones marked as meta are reminders that Claude Code adds by itself.
+      if (item.isMeta !== true || entries.length === 0) entries.push({ kind: 'task', text: cut(said, MAX_TEXT) })
+    }
+    if (!Array.isArray(said)) continue
+    for (const block of said) {
+      if (!isObject(block)) continue
+      if (item.type === 'assistant' && block.type === 'text' && text(block.text)) {
+        entries.push({ kind: 'text', text: cut(String(block.text), MAX_TEXT) })
+      } else if (item.type === 'assistant' && block.type === 'tool_use') {
+        const input = isObject(block.input) ? block.input : {}
+        const report = block.name === 'SubagentHandback' ? text(input.message) : null
+        if (report) {
+          entries.push({ kind: 'report', text: cut(report, MAX_TEXT) })
+        } else {
+          const tool = { kind: 'tool' as const, name: text(block.name) ?? 'Tool', summary: summarize(input), result: null, failed: false }
+          tools.set(block.id, tool)
+          entries.push(tool)
+        }
+      } else if (block.type === 'tool_result') {
+        const tool = tools.get(block.tool_use_id)
+        if (tool) Object.assign(tool, { result: cut(resultText(block.content), MAX_RESULT), failed: block.is_error === true })
+      }
+    }
+  }
+  return entries
+}
+
+/** Null for a line that is still being written. */
+function parseLine(line: string): Json | null {
+  try {
+    const item: unknown = JSON.parse(line)
+    return isObject(item) ? item : null
+  } catch {
+    return null
+  }
+}
+
+function summarize(input: Json): string {
+  const known = ['description', 'command', 'file_path', 'pattern', 'url', 'query'].map((key) => text(input[key])).find(Boolean)
+  return cut(known ?? (Object.keys(input).length > 0 ? JSON.stringify(input) : ''), 300)
+}
+
+function resultText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content.map((part) => (isObject(part) ? text(part.text) ?? `[${String(part.type)}]` : '')).join('\n')
+}
