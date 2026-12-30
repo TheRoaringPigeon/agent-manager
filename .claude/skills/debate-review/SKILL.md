@@ -1,6 +1,6 @@
 ---
 name: debate-review
-description: This project's code review. Critic subagents look for problems, defender subagents argue against them, the supervisor judges, and fixer subagents repair what survives. Use when the user asks for a code review of this repo. Do not start it unasked, because it spawns many subagents.
+description: This project's code review. A finder subagent looks for anything that could go wrong, a skeptic subagent tests what it found, and the supervisor fixes and reports only what matters. Use when the user asks for a code review of this repo. Do not start it unasked, because it spawns subagents.
 argument-hint: "[files, branch or commit range]"
 ---
 

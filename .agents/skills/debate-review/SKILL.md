@@ -1,83 +1,80 @@
 ---
 name: debate-review
-description: This project's code review. Critic subagents look for problems, defender subagents argue against them, the supervisor judges, and fixer subagents repair what survives. Use when the user asks for a code review of this repo. Do not start it unasked, because it spawns many subagents.
+description: This project's code review. A finder subagent looks for anything that could go wrong, a skeptic subagent tests what it found, and the supervisor fixes and reports only what matters. Use when the user asks for a code review of this repo. Do not start it unasked, because it spawns subagents.
 ---
 
 # Debate review
 
-You are the supervisor. Run this from the main conversation, because you need to spawn subagents and ask the user questions. If you cannot spawn subagents, tell the user instead of playing every role yourself.
+You are the supervisor. The user asks once and wants to be able to trust the answer: the important problems found and fixed, and nothing else to think about. "Nothing important found" is a good and common result. Never pad it.
 
-Asking for this review is the user's permission to spawn the subagents below and to fix what you uphold. If they asked for findings only, stop after step 5.
+Run this from the main conversation, because you need to spawn subagents and ask the user questions. If you cannot spawn subagents, tell the user instead of playing every role yourself.
+
+Asking for this review is the user's permission to spawn the subagents below and to fix what meets the bar. If they asked for findings only, stop after step 5.
+
+A change is reviewed once, when its branch is finished and before its pull request is opened. If this one already has a `verdict.md` in `.agents/reviews/`, say so before spawning anything, and go on only if it changed a lot since, could lose data, or the user still wants it. `docs/CODE_REVIEW.md` says why.
+
+## The bar
+
+A finding **matters** if it is proven or confirmed and, in steps this user could realistically take, it does one of these:
+
+- loses or damages data or work
+- does something the user did not ask for, or leaves something running unseen
+- shows something false that they would act on
+- crashes or freezes the app, shows an error dialog, leaves them stuck, or makes a main feature fail
+- opens a security hole, or puts private details in this public repo
+- breaks something that worked, a requirement or decision written in `docs/`, or a rule in `AGENTS.md`
+
+Rare still matters when the harm is a crash, lost data or something that cannot be undone. Judge a timing problem by its harm, not by whether a test happened to hit it. Everything else is **minor**: things that put themselves right, wording, structure, missing tests, slowness nobody notices. Minor findings are written down and not fixed.
 
 ## 1. Set the scope
 
 Use what the user named. Otherwise review the uncommitted changes, including untracked files, which `git diff` leaves out. If there are none, review the branch against `main`. If that is empty too, ask.
 
-Create `.agents/reviews/<YYYY-MM-DD-HHMM>/` for this run. It is ignored by Git, because the repo is public and findings may describe security holes. Write `scope.md` there: the files under review, how to see the changes, and what the change is meant to do.
+Create `.agents/reviews/<YYYY-MM-DD-HHMM>/` for this run. It is ignored by Git, because the repo is public and findings may describe security holes. Write `scope.md` there: the files under review, how to see the changes, what the change is meant to do, and that nobody may change project files, touch real Claude sessions, or run a build or the window tests, which share one output folder. Say too that nobody may run the real `claude`: an experiment that looks programs up by name gets a PATH holding only its own stand-ins.
 
-## 2. Critics
+Do not mention earlier reviews or your own suspicions.
 
-Spawn these in parallel, each with a fresh context:
+## 2. Find
 
-| Critic | Looks for |
-|---|---|
-| `security` | Ways untrusted input, IPC, processes, links or files could do harm |
-| `proficiency` | Bugs, unhandled cases, and poor use of TypeScript, React, Electron or Node. Also efficiency: wasted work, memory or time that matters at realistic sizes |
-| `maintainability` | Code that will be hard to change, duplication, weak tests. Also readability: names, structure and comments that mislead or slow a reader |
-| `regressions` | Things that worked before this change and no longer do, or work worse. Includes tests that were removed or weakened, and earlier fixes and documented requirements that were undone. Skip this critic if everything under review is new |
+Spawn one finder with a fresh context. Give it the run folder and tell it to follow `.agents/skills/debate-review/finder.md`.
 
-For a change of more than about 1,500 lines, give efficiency and readability their own critics.
+For a change of more than about 800 lines, spawn two finders with the same instructions, in parallel, and have the second write `finder-2.md`. In a test on a change that size, one finder alone missed an important bug that two had both found.
 
-Tell each one its lens, the run folder, and to follow `.agents/skills/debate-review/critic.md`. It writes `critic-<lens>.md`.
+Also in parallel, add one that looks only for security problems if the change starts programs, opens links, handles secrets, or takes in content written by strangers.
 
-## 3. Defenders
+## 3. Test
 
-As each critic finishes, spawn one defender for its report. Skip this if the critic found nothing. Tell it the lens, the run folder, and to follow `.agents/skills/debate-review/defender.md`. It writes `defender-<lens>.md`.
-
-Do not tell either side which way you are leaning.
+When finding is done, spawn one skeptic for everything found. Tell it the run folder and to follow `.agents/skills/debate-review/skeptic.md`. Skip it only if there are no findings and nothing was cleared.
 
 ## 4. Judge
 
-Read both reports for every lens. Merge duplicate findings first. Then judge each one on its arguments:
+Read all the reports. Hold each finding against the bar yourself, and check in the code the fact it turns on. Do not drop a finding because it is awkward to fix, or keep one because both agents liked it.
 
-- A strong argument points to specific code and shows a concrete consequence, or shows why that consequence cannot happen.
-- A thin argument is vague, appeals to "best practice", or relies on something nobody checked. Treat it as probably wrong, whichever side made it.
-- Check the fact the dispute turns on in the code yourself. Confidence and length are not evidence.
-- If both sides are thin and the code does not settle it, reject the finding.
-- A defender conceding does not prove the finding. It still needs a real consequence.
-- Weigh the fix as well as the problem. A real but tiny issue may not be worth the added code.
+Give each one verdict: **fix**, **ask the user**, **open**, **minor** or **false**. **Open** is for one that would matter but is unproven: say what would settle it. Ask only when it matters and the answer is the user's preference: it changes what the app does or looks like, goes against `docs/DECISIONS.md`, adds a dependency, or needs much more work than the original change.
 
-Give each finding one verdict: **fix**, **reject**, or **ask the user**.
+## 5. Record
 
-Ask the user when the answer depends on what they want rather than on facts:
+Write `verdict.md` in the run folder: each finding's ID, place, verdict and the reason in a sentence or two. For each fix, also say what must be true once it is fixed.
 
-- It changes what the app does or how it looks.
-- It goes against `docs/DECISIONS.md`, or would be costly to reverse.
-- It adds a dependency, or needs much more work than the original change.
-- Both sides are strong and it comes down to preference.
-
-Do not use the user as a tie-breaker for facts you could check.
-
-## 5. Record the verdicts and ask
-
-Write `verdict.md` in the run folder. For each finding give its ID, location, verdict, and the reason in a sentence or two, naming the argument that decided it. For each fix, also say what must be true once it is fixed. Include rejected findings, so the user can overrule you.
-
-Then ask the user about all the judgement calls together, before any fixing starts. For each, explain the problem in plain words, give the best argument from each side, and say what you recommend. Assume they have not read the reports. Their answer is final. Record it in `verdict.md`.
+If there is anything to ask, ask it all together before fixing. Explain each problem in plain words and say what you recommend. Assume they have not read the reports. Their answer is final.
 
 ## 6. Fix
 
 Copy every file about to change into `before/` in the run folder, keeping its path. The work under review is often uncommitted, so Git cannot restore it.
 
-Divide the fixes so that no two fixers touch the same file. Keep related fixes together, and run fixes that need the same file one after another. Use as few fixers as that allows.
-
-Fixers work in the normal working folder, not in separate Git worktrees, which would lack the uncommitted work. Give each one its finding IDs, the files it owns, the run folder, and tell it to follow `.agents/skills/debate-review/fixer.md`.
+Use one fixer, or several only if the fixes are large and share no files. Give it the finding IDs, the files it owns, the run folder, and tell it to follow `.agents/skills/debate-review/fixer.md`.
 
 ## 7. Verify
 
-When all fixers are done, compare the changed files with `before/`. Check that each finding is really fixed, nothing unrelated changed, and nothing that worked before the fixes is now broken. Then run every check listed in `AGENTS.md` yourself. Send failures back to the fixer that owns the file. If a fix still fails after two tries, stop and tell the user.
+Compare the changed files with `before/`. Check that each finding is really fixed, nothing unrelated changed, and the fix itself cannot fail in a way that meets the bar. Then run every check listed in `AGENTS.md` yourself. Send failures back to the fixer. If a fix still fails after two tries, stop and tell the user.
 
-Add the outcome of each fix to `verdict.md`. Update the project docs if a fix made them wrong. Do not commit.
+Add the outcome of each fix to `verdict.md`. Update the project docs if a fix made them wrong. Do not commit, and do not start another round of review: this one is finished.
 
 ## 8. Report
 
-Tell the user, briefly: what was fixed, what was rejected that they might disagree with, the check results, anything left open, and where `verdict.md` is.
+Start with the conclusion in one line: ready to commit, or what stands in the way. Then, briefly:
+
+- What mattered and was fixed, each as what the user would have experienced.
+- Anything marked open, with the quickest way to settle it.
+- The check results.
+- One line with the number of minor findings and where `verdict.md` is. List them only if the user asks.

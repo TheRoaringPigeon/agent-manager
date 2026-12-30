@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-30: Keep our own code review, once per change
+Our review costs about 1.4 to 2.2 times as much as the built-in `/code-review`. We keep it because it tests its findings, reports only what matters, and stops. The debate between critics and defenders was dropped, because it filtered little and missed a serious bug. `docs/CODE_REVIEW.md` has the numbers and the reasoning.
+
 ## 2026-12-29: Semantic commits, merged with merge commits
 Commits and PR titles use `type(scope): summary`. PRs are merged with a merge commit, which keeps each commit and lets branches build on each other without rebasing. Squashing would give `main` a shorter history, but every branch built on a squashed one would need rebasing.
 
