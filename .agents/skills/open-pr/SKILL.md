@@ -20,7 +20,7 @@ Commit format and branch names are in `AGENTS.md`, under "Commits and pull reque
 ## 2. Check
 
 - Run every check listed under "Checks" in `AGENTS.md`. If one fails, stop and tell the user.
-- The repo is public, and so is everything pushed to it. Read the full diff and the commit messages for photos, transcripts, session data, session links, tokens, email addresses, and personal names or paths. If you find any, stop before pushing. Removing it in a later commit does not hide it.
+- The repo is public, and so is everything pushed to it. Read the full diff and the commit messages for photos, transcripts, session data, session links, tokens, email addresses (noreply ones are fine), and personal names or paths. If you find any, stop before pushing. Removing it in a later commit does not hide it.
 - Make sure the docs listed under "Keep the docs current" match the change.
 
 ## 3. Push and open
