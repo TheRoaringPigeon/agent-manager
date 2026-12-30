@@ -4,7 +4,13 @@ import http from 'node:http'
 const blocksOf = (message) => (typeof message?.content === 'string' ? [{ type: 'text', text: message.content }] : message?.content ?? [])
 const textOf = (blocks) => blocks.map((b) => (b.type === 'text' ? b.text : '')).join('\n')
 
-/** What to answer. The user's prompt says it: `RUN <command>` runs one. */
+/** Claude shows this as a question to the user. */
+const QUESTION = {
+  question: 'Red or blue?', header: 'Colour', multiSelect: false,
+  options: [{ label: 'Red', description: 'Pick red' }, { label: 'Blue', description: 'Pick blue' }]
+}
+
+/** What to answer. The user's prompt says it: `RUN <command>` runs one, `ASK` asks a question, and `FAIL` is refused. */
 function choose({ tools = [], messages = [] }) {
   const last = blocksOf(messages.findLast((m) => m.role === 'user'))
   if (tools.length === 0) {
@@ -14,8 +20,10 @@ function choose({ tools = [], messages = [] }) {
       : { text: 'scripted title' }
   }
   if (last.some((b) => b.type === 'tool_result')) return { text: 'Scripted: finished.' }
-  const command = /^RUN (.+)$/m.exec(textOf(last))?.[1]
-  return command ? { tool: 'Bash', input: { command, description: 'Scripted command' } } : { text: 'Scripted: hello.' }
+  const [, word, command] = /^(RUN|ASK|FAIL)\b ?(.*)$/m.exec(textOf(last)) ?? []
+  if (word === 'FAIL') return { refused: true }
+  if (word === 'ASK') return { tool: 'AskUserQuestion', input: { questions: [QUESTION] } }
+  return word === 'RUN' ? { tool: 'Bash', input: { command, description: 'Scripted command' } } : { text: 'Scripted: hello.' }
 }
 
 let count = 0
@@ -42,6 +50,11 @@ function whole(res, model, { text }) {
   }))
 }
 
+function refuse(res, status, type) {
+  res.writeHead(status, { 'content-type': 'application/json' })
+  res.end(JSON.stringify({ type: 'error', error: { type, message: 'Refused by the stand-in API' } }))
+}
+
 /** Listens on this computer only. `results` collects what the commands printed, as Claude reported it. */
 export async function startApi() {
   const results = []
@@ -50,8 +63,7 @@ export async function startApi() {
     let body = ''
     for await (const part of req.setEncoding('utf8')) body += part
     if (req.method !== 'POST' || req.url.split('?')[0] !== '/v1/messages') {
-      res.writeHead(404, { 'content-type': 'application/json' })
-      return res.end('{"type":"error","error":{"type":"not_found_error","message":"Not scripted"}}')
+      return refuse(res, 404, 'not_found_error')
     }
     const request = JSON.parse(body)
     // Every request repeats the whole conversation.
@@ -61,7 +73,8 @@ export async function startApi() {
       results.push(typeof block.content === 'string' ? block.content : textOf(block.content ?? []))
     }
     const reply = choose(request)
-    if (request.stream) stream(res, request.model, reply)
+    if (reply.refused) refuse(res, 400, 'invalid_request_error')
+    else if (request.stream) stream(res, request.model, reply)
     else whole(res, request.model, reply)
   })
   await new Promise((done) => server.listen(0, '127.0.0.1', done))

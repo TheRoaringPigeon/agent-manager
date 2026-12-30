@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is done too. Phase 3 has the shared helper and the test for issue #12, whose fix is merged. That test failed once for an unknown reason, see "Watch for".
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is done too. Phase 3 has the shared helper and the tests for issue #12, whose fix is merged, and for alerts. The #12 test failed once for an unknown reason, see "Watch for".
 
 ## Goal
 
@@ -55,7 +55,7 @@ In `e2e-cli/`, run with `npm run test:cli`, so that `npm run test:window` stays 
 
 - [x] The fake server and the setup and cleanup around it, as a shared helper like `e2e/launch.mjs`
 - [x] Issue #12: a session in another folder runs `where.exe tsc` and does not find this project's copy. It failed without the fix in PR #35, and passed 46 times out of 47 with it
-- [ ] Alerts: a session asks a question, wants permission, and fails. Each causes one notification, and clicking it opens the session
+- [x] Alerts: a session asks a question, wants permission, and fails. Each causes one notification, and clicking it opens the session. It failed as it should with three faults put in on purpose
 - [ ] Start, stop, resume and archive a session from the app
 - [ ] Subagents: one started by a session shows under it
 
