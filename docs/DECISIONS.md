@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-30: New means finished and not opened since
+A session gets the New badge when it finishes or fails, and loses it when the user opens it here or it starts working again. Finished work causes no alert, so the badge is how the user finds it. The app remembers in `seen.json`, so work that finishes while the app is closed is new at the next start. The first time ever, nothing is new.
+
+Not marked: what the user stopped, and sessions in another terminal, because opening those here does not show their result. A result listed within 5 seconds after the user closes the session counts as seen, because the list is a few seconds behind. The cost is that work finishing within those 5 seconds may get no badge, however long it took. A follow-up in a session whose earlier result was already opened is also missed if the app never sees it working, such as when the app is closed right after the prompt.
+
 ## 2026-12-30: CI runs on GitHub's own Windows runners
 They are free for public repos and start clean each time. A self-hosted runner was considered, perhaps with Docker, and rejected: on a public repo, a stranger's pull request could run code on the user's computer, and Linux containers cannot run the window tests. The costs are that they may be slower than the user's computer, and that failures there can be harder to look into. The plan is in `docs/REAL_CLI_TESTS.md`.
 

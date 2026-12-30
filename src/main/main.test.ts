@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Snapshot } from '../shared/sessions'
+import type { Session, Snapshot } from '../shared/sessions'
 import { claudeBackend, failureDetail, findClaude } from './claude'
 import { parseSessions } from './parse'
 import { SessionWatcher } from './watcher'
@@ -45,14 +45,14 @@ describe('parseSessions', () => {
       status: 'waiting', state: 'blocked', waitingFor: 'permission prompt'
     }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: 'abc12345', state: 'blocked', live: true, archived: false, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, subagents: []
+      ...base, id: 'abc12345', state: 'blocked', live: true, archived: false, isNew: false, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, subagents: []
     }])
   })
 
   it('reads a terminal session, which has no id', () => {
     const raw = { ...base, kind: 'interactive', startedAt: 1_700_000_000_000, status: 'busy' }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: null, state: 'working', live: true, archived: false, waitingFor: null, startedAt: 1_700_000_000_000, subagents: []
+      ...base, id: null, state: 'working', live: true, archived: false, isNew: false, waitingFor: null, startedAt: 1_700_000_000_000, subagents: []
     }])
   })
 
@@ -232,6 +232,13 @@ describe('SessionWatcher', () => {
     expect(watcher.latest).toMatchObject({ ok: false })
     expect(watcher.sessions).toEqual(sessions)
     watcher.stop()
+  })
+
+  it('leaves the list alone before the first read', () => {
+    const watcher = new SessionWatcher(async () => ({ ok: true, sessions: [] }), () => {}, () => 100)
+    const change = vi.fn((sessions: Session[]) => sessions)
+    watcher.update(change)
+    expect(change).not.toHaveBeenCalled()
   })
 
   it('refreshes early while waiting, then keeps the normal pace', async () => {

@@ -59,6 +59,7 @@ export function parseSessions(output: string, now = Date.now()): Session[] {
       state: stateOf(raw),
       live: isLive(raw, now),
       archived: false,
+      isNew: false,
       waitingFor: text(raw.waitingFor),
       startedAt: startOf(raw),
       subagents: []
