@@ -86,5 +86,5 @@ export function TerminalPane({ id, onEnd }: { id: string; onEnd: (problem?: stri
     }
   }, [id])
 
-  return <div className="terminal" ref={box} />
+  return <div className="terminal-box" ref={box} />
 }

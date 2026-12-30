@@ -26,15 +26,15 @@ If this phase fails, revisit the stack before building more.
 - [x] New session, Resume and Stop
 
 ## 5. Subagents
-- [ ] Show subagents under their supervisor session
-- [ ] View subagent output (watch only)
+- [x] Show subagents under their supervisor session
+- [x] View subagent output (watch only)
 
 ## 6. Polish
 - [ ] Alerts when a session needs you
 - [ ] New badge on unopened results
 - [ ] Archive list with search and Restore
 - [ ] Open a session's project folder in my IDE, with a choice of which IDE (VS Code first)
-- [ ] Side panel: branch, model, open folder, and the IDE button
+- [ ] Side panel: branch, model, open folder, and the IDE button. Must decide how side panels share space in narrow windows: the subagents panel leaves the terminal about 46 columns at the minimum window width, left until then by the user's decision on 2026-12-29
 - [ ] Windows installer
 
 ## Stretch

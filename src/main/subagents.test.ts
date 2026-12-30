@@ -1,0 +1,118 @@
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { nested } from '../shared/subagents'
+import { parseTranscript, readSubagentOutput, readSubagents } from './subagents'
+
+let projects: string
+let folder: string
+const HOUR = 60 * 60_000
+
+/** Writes what Claude Code 2.1.358 writes for a subagent, with invented content. */
+function add(id: string, meta: object, { silentFor = 0, lines = [] as object[] } = {}) {
+  writeFileSync(join(folder, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'Explore', description: id, ...meta }))
+  const transcript = join(folder, `agent-${id}.jsonl`)
+  writeFileSync(transcript, lines.map((l) => JSON.stringify(l)).join('\n'))
+  const at = new Date(Date.now() - silentFor)
+  utimesSync(transcript, at, at)
+}
+const session = { sessionId: 's-1', live: true, waitingFor: null }
+const states = async (changes: Partial<Parameters<typeof readSubagents>[0]> = {}) =>
+  Object.fromEntries((await readSubagents({ ...session, ...changes }, projects)).map((s) => [s.id, s.state]))
+
+beforeEach(() => {
+  projects = mkdtempSync(join(tmpdir(), 'agent-manager-'))
+  mkdirSync(join(projects, 'other-project'))
+  folder = join(projects, 'C--dev-app', 's-1', 'subagents')
+  mkdirSync(folder, { recursive: true })
+})
+afterEach(() => rmSync(projects, { recursive: true, force: true }))
+
+describe('readSubagents', () => {
+  it('reads what each one is', async () => {
+    add('a', { finished: true })
+    add('b', { parentAgentId: 'a', agentType: undefined })
+    const found = await readSubagents(session, projects)
+    expect(found).toHaveLength(2)
+    expect(found).toContainEqual({ id: 'a', parentId: null, type: 'Explore', description: 'a', state: 'finished' })
+    expect(found).toContainEqual({ id: 'b', parentId: 'a', type: 'subagent', description: 'b', state: 'working' })
+  })
+
+  it('lists the oldest first', async () => {
+    add('z', {})
+    await new Promise((done) => setTimeout(done, 20))
+    add('a', {})
+    expect((await readSubagents(session, projects)).map((s) => s.id)).toEqual(['z', 'a'])
+  })
+
+  it('does not call an interrupted one working', async () => {
+    add('new', {})
+    add('old', {}, { silentFor: HOUR })
+    expect(await states()).toEqual({ new: 'working', old: 'stopped' })
+    expect(await states({ live: false })).toEqual({ new: 'stopped', old: 'stopped' })
+  })
+
+  it('knows that one may be waiting for permission, however long it is silent', async () => {
+    add('silent', {}, { silentFor: HOUR })
+    add('ended', { finished: true }, { silentFor: HOUR })
+    expect(await states({ waitingFor: 'permission prompt' })).toEqual({ silent: 'working', ended: 'finished' })
+    expect(await states({ waitingFor: 'input needed' })).toEqual({ silent: 'stopped', ended: 'finished' })
+    expect(await states({ live: false, waitingFor: 'permission prompt' })).toEqual({ silent: 'stopped', ended: 'finished' })
+  })
+
+  it('knows that one waiting for its own subagent is still working', async () => {
+    add('parent', {}, { silentFor: HOUR })
+    add('child', { parentAgentId: 'parent' })
+    expect(await states()).toEqual({ parent: 'working', child: 'working' })
+  })
+
+  it('skips broken files, and sessions with none', async () => {
+    writeFileSync(join(folder, 'agent-x.meta.json'), '{"half')
+    writeFileSync(join(folder, 'agent-y.meta.json'), 'null')
+    expect(await states()).toEqual({})
+    expect(await readSubagents({ ...session, sessionId: 's-2' }, projects)).toEqual([])
+    expect(await readSubagents({ ...session, sessionId: '..' }, projects)).toEqual([])
+    expect(await readSubagents(session, join(projects, 'missing'))).toEqual([])
+  })
+})
+
+describe('subagent output', () => {
+  const said = (type: string, content: unknown, rest = {}) => ({ type, message: { content }, ...rest })
+
+  it('turns a transcript into steps', () => {
+    const lines = [
+      said('user', 'Do it'),
+      { type: 'attachment', attachment: {} },
+      said('user', 'A reminder', { isMeta: true }),
+      said('assistant', [{ type: 'thinking', thinking: 'hm' }, { type: 'text', text: 'On it' }]),
+      said('assistant', [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'dir' } }, { type: 'tool_use', id: 't2', name: 'Odd', input: { x: 1 } }]),
+      said('user', [{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text: 'no' }, { type: 'image' }], is_error: true }]),
+      said('assistant', [{ type: 'tool_use', id: 't3', name: 'SubagentHandback', input: { message: 'Done' } }]),
+      said('user', [{ type: 'tool_result', tool_use_id: 't3', content: 'ok' }])
+    ]
+    expect(parseTranscript(lines.map((l) => JSON.stringify(l)).join('\n') + '\n{"type":"assist')).toEqual([
+      { kind: 'task', text: 'Do it' },
+      { kind: 'text', text: 'On it' },
+      { kind: 'tool', name: 'Bash', summary: 'dir', result: 'no\n[image]', failed: true },
+      { kind: 'tool', name: 'Odd', summary: '{"x":1}', result: null, failed: false },
+      { kind: 'report', text: 'Done' }
+    ])
+  })
+
+  it('is read again only when it has grown', async () => {
+    add('a', {}, { lines: [said('user', 'Dó it')] })
+    const first = await readSubagentOutput('s-1', 'a', -1, projects)
+    expect(first?.entries).toHaveLength(1)
+    expect(await readSubagentOutput('s-1', 'a', first!.size, projects)).toBeNull()
+    appendFileSync(join(folder, 'agent-a.jsonl'), '\n' + JSON.stringify(said('assistant', [{ type: 'text', text: 'On it' }])))
+    expect((await readSubagentOutput('s-1', 'a', first!.size, projects))?.entries).toHaveLength(2)
+    await expect(readSubagentOutput('s-1', '../agent-a', -1, projects)).rejects.toThrow()
+  })
+})
+
+it('puts subagents under the one that started them', () => {
+  const make = (id: string, parentId: string | null) => ({ id, parentId, type: 't', description: id, state: 'finished' as const })
+  const list = [make('a', null), make('b', null), make('c', 'a'), make('d', 'c'), make('e', 'gone')]
+  expect(nested(list).map(({ subagent, depth }) => `${depth}${subagent.id}`)).toEqual(['0a', '1c', '2d', '0b', '0e'])
+})

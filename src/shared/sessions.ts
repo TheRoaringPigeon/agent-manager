@@ -1,3 +1,5 @@
+import type { Subagent, SubagentOutput } from './subagents'
+
 /** What a session is doing. This never refers to board columns; see columns.ts. */
 export type SessionState = 'working' | 'blocked' | 'done' | 'failed' | 'stopped' | 'unknown'
 
@@ -15,6 +17,8 @@ export interface Session {
   waitingFor: string | null
   /** When the session started, in epoch milliseconds. */
   startedAt: number | null
+  /** Oldest first. */
+  subagents: Subagent[]
 }
 
 /** The latest session list, or why we could not get one. */
@@ -23,6 +27,7 @@ export type Snapshot =
   | { ok: false; error: 'claude-not-found' | 'claude-shim-only' | 'list-failed'; detail: string }
 
 export type Result = { ok: true } | { ok: false; detail: string }
+export type OutputResult = { ok: true; output: SubagentOutput | null } | { ok: false; detail: string }
 export type StartResult = { ok: true; id: string } | { ok: false; detail: string }
 
 export interface TerminalSize {
@@ -37,6 +42,7 @@ export const CHANNELS = {
   start: 'sessions:start',
   stop: 'sessions:stop',
   chooseFolder: 'folders:choose',
+  subagentOutput: 'subagents:output',
   terminalOpen: 'terminal:open',
   terminalInput: 'terminal:input',
   terminalResize: 'terminal:resize',
@@ -57,6 +63,8 @@ export interface AgentManagerApi {
   stopSession(id: string): Promise<Result>
   /** Asks the user for a folder. Null if they cancel. */
   chooseFolder(): Promise<string | null>
+  /** Reads what a subagent has done. The output is null if its transcript still has the size given. */
+  readSubagent(sessionId: string, subagentId: string, size: number): Promise<OutputResult>
   /** Opens a session's terminal, closing any other. Resumes the session if it was not running. */
   openTerminal(id: string, size: TerminalSize): Promise<Result>
   sendInput(id: string, data: string): void

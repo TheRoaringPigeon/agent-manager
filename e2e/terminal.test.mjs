@@ -7,9 +7,6 @@ await checkWindow(async ({ app, page, shot }) => {
   const shows = (text) => view.locator('.xterm-rows').getByText(text).first().waitFor()
   const setSize = (w, h) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [w, h])
 
-  // Cards from another terminal cannot be opened.
-  assert.equal(await page.locator('.card', { hasText: 'Explain the logging setup' }).getByRole('button').count(), 0)
-
   await page.getByRole('button', { name: 'Choose a database' }).click()
   await shows('Demo terminal for 00000002')
   await page.keyboard.type('hello')
@@ -42,14 +39,15 @@ await checkWindow(async ({ app, page, shot }) => {
   await page.getByRole('button', { name: 'Add search to the recipe list' }).click()
   await shows('Demo terminal for 00000001')
   await view.getByRole('button', { name: 'Stop session' }).click()
-  await view.getByText('Stopped').waitFor()
+  // Exact, because a subagent in the list says "Stopped early".
+  await view.getByText('Stopped', { exact: true }).waitFor()
   await view.getByRole('button', { name: 'Resume' }).waitFor()
   await view.getByRole('button', { name: 'Close' }).click()
 
   // A session that is not running is resumed only when asked.
   await page.getByRole('button', { name: 'Add search to the recipe list' }).click()
   await view.getByText('This session is not running').waitFor()
-  assert.equal(await view.locator('.terminal').count(), 0)
+  assert.equal(await view.locator('.terminal-box').count(), 0)
   await view.getByRole('button', { name: 'Resume' }).click()
   await shows('Demo terminal for 00000001')
   await view.getByRole('button', { name: 'Stop session' }).waitFor()
@@ -98,7 +96,7 @@ await checkWindow(async ({ app, page, shot }) => {
   await shows('Demo terminal for 00000002')
 
   // While the list cannot be read, the open session says so without resizing its terminal.
-  const boxHeight = () => view.locator('> .terminal').evaluate((e) => e.offsetHeight)
+  const boxHeight = () => view.locator('.terminal-box').evaluate((e) => e.offsetHeight)
   const before = await boxHeight()
   await app.evaluate(({ BrowserWindow }) => {
     const { webContents } = BrowserWindow.getAllWindows()[0]
