@@ -64,15 +64,11 @@ Run `npm run typecheck`, `npm test` and `npm run test:window` before calling wor
 
 ## Checks on GitHub
 
-`.github/workflows/checks.yml` runs the checks for every push, on the user's own computer. The runner is in `C:\agent-manager-runner`. Jobs wait until the user starts `run.cmd` there, and closing its window stops it. `docs/DECISIONS.md` explains why.
+`.github/workflows/checks.yml` runs the checks on GitHub's own Windows runners, for every pull request and every push to `main`. The repo is public, so keep its workflows read-only and without secrets, and pin actions to a commit. The logs are public too.
 
-The repo is public, so these protect the user's computer. Never change one without asking:
+Only collaborators can open pull requests, and workflows by outside contributors need approval. Both are repo settings on GitHub.
 
-- Only collaborators can open pull requests, and workflows by outside contributors need approval. Both are repo settings on GitHub.
-- No workflow starts on `pull_request`, `pull_request_target`, issues or comments.
-- Workflows have read-only access and no secrets, and actions are pinned to a commit.
-
-The logs are public too. They show the computer's name.
+If jobs stay queued, look at https://www.githubstatus.com first, and again later: on 2026-12-30 an incident was posted only 40 minutes after our first job got stuck.
 
 ## Code reviews
 

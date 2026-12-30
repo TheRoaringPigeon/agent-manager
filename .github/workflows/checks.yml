@@ -1,31 +1,35 @@
 name: Checks
 
-# Never on pull requests: this runs on the user's own computer, and must not run code from strangers.
-# See "Checks on GitHub" in AGENTS.md before changing this file.
-on: push
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      # Until this branch has a pull request.
+      - test/real-cli-spike
 
+# This repo is public, and a pull request can change any code that runs here. So: no secrets, and read-only access.
 permissions:
   contents: read
 
-# A newer push makes the older run pointless, except on main.
+# A newer push to a pull request makes the older run pointless.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   checks:
-    runs-on: [self-hosted, agent-manager]
+    runs-on: windows-2025
     timeout-minutes: 15
     steps:
-      # The logs are public, and the user's own temporary folder has their name in its path.
-      - run: |
-          echo TEMP=%RUNNER_TEMP%>> %GITHUB_ENV%
-          echo TMP=%RUNNER_TEMP%>> %GITHUB_ENV%
-        shell: cmd
-      # Pinned to a commit, because a tag can be moved to other code.
+      # Actions are pinned to a commit, because a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
       - id: install
         run: npm ci
       - run: npm run typecheck
