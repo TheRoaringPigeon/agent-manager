@@ -33,6 +33,7 @@
 - Shift+Enter must be sent as Escape then Enter for Claude to add a new line.
 - Electron cannot run as a console program on Windows, so the demo's stand-in terminal uses Node.
 - node-pty queues a resize or kill made before a program's first output, and errors from that queue crash the app. Its `kill()` also ends the old process id 5 seconds later. `src/main/terminal.ts` works around both, so check them when updating node-pty.
+- Closing a console within about 40 ms of its first output makes the app freeze later, when it quits. That output is only Windows starting the console. The app waits 500 ms before closing one, and waits for closed terminals before it quits. `e2e/quit.test.mjs` tries this, but the freeze was never certain, so one pass proves little.
 
 ## Still to check
 
