@@ -7,8 +7,11 @@ import { OpenInIde } from './OpenInIde'
 import { SubagentList, SubagentView } from './Subagents'
 import { TerminalPane } from './TerminalPane'
 
-/** So that the second click of a double click on Stop cannot archive. Windows counts clicks up to half a second apart. */
-const ARCHIVE_DELAY = 1_000
+/**
+ * Stop and Archive take each other's place. This is so that the second click of a double click on Stop cannot archive,
+ * and a click meant for Archive cannot stop. Windows counts clicks up to half a second apart.
+ */
+const SWAP_DELAY = 1_000
 
 /** One session, open over the board. `session` is missing until a new one is first listed, or once it is gone. */
 export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
@@ -30,8 +33,14 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
   // Separate, because opening an IDE says nothing about the session's own problem.
   const [ideProblem, setIdeProblem] = useState<string>()
   const [stopping, setStopping] = useState(false)
-  // Straight away if it was not running when opened.
-  const [canArchive, setCanArchive] = useState(!live)
+  // False for a moment after Stop and Archive change places, but not when the session is opened.
+  const [settled, setSettled] = useState(true)
+  const [shownLive, setShownLive] = useState(live)
+  if (live !== shownLive) {
+    // Not in an effect, because the new button would first be enabled for a moment.
+    setShownLive(live)
+    setSettled(false)
+  }
   const [archiving, setArchiving] = useState(false)
   const [subagentId, setSubagentId] = useState<string | null>(null)
   const subagents = session?.subagents ?? []
@@ -39,11 +48,17 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
   const watching = subagent !== undefined
   const main = useRef<HTMLDivElement>(null)
 
+  // Once the list agrees, it is followed again, because the session may be resumed from somewhere else.
+  const listedAsEnded = session?.live === false
   useEffect(() => {
-    if (live) return setCanArchive(false)
-    const timer = setTimeout(() => setCanArchive(true), ARCHIVE_DELAY)
+    if (stopped && listedAsEnded) setStopped(false)
+  }, [stopped, listedAsEnded])
+
+  useEffect(() => {
+    if (settled) return
+    const timer = setTimeout(() => setSettled(true), SWAP_DELAY)
     return () => clearTimeout(timer)
-  }, [live])
+  }, [live, settled])
 
   useEffect(() => {
     if (watching) return
@@ -99,7 +114,11 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
     const result = await window.agentManager.archiveSession(id)
     setArchiving(false)
     if (result.ok) onArchived()
-    else setProblem(`Could not archive the session. ${result.detail}`)
+    else {
+      setProblem(`Could not archive the session. ${result.detail}`)
+      // It may have been resumed elsewhere before the list ever showed it as ended. Then Stop is needed again.
+      if (result.running) setStopped(false)
+    }
   }
 
   return (
@@ -115,8 +134,8 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
         {/* The keys make these separate buttons, so focus does not pass from one to the other. While its terminal is open
             the session is either ending or resuming, and Archive only holds the place. */}
         {id !== null && (live
-          ? <button key="stop" className="stop" onClick={() => void stop()} disabled={stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>
-          : <button key="archive" className="stop" onClick={() => void archive()} disabled={!canArchive || !ended || archiving}>Archive</button>)}
+          ? <button key="stop" className="stop" onClick={() => void stop()} disabled={!settled || stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>
+          : <button key="archive" className="stop" onClick={() => void archive()} disabled={!settled || !ended || archiving}>Archive</button>)}
         <button onClick={onClose} title="Close (Ctrl+Shift+W). The session keeps running.">Close</button>
       </header>
       {problem && <p className="problem" role="alert">{problem}</p>}

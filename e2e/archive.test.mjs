@@ -92,9 +92,26 @@ await checkWindow(async ({ app, page, shot }) => {
   await stop.waitFor()
   await view.getByRole('button', { name: 'Close' }).click()
 
+  // One stopped here and then resumed somewhere else gets Stop back, while it is still open.
+  await open(upload)
+  await view.getByRole('button', { name: 'Resume' }).click()
+  await view.getByText('Demo terminal for').waitFor()
+  await stop.click()
+  await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Archive' && !b.disabled))
+  // Long enough for the list to show that it ended.
+  await page.waitForTimeout(700)
+  await page.evaluate(() => window.agentManager.openTerminal('00000003', { cols: 80, rows: 24 }))
+  await stop.waitFor()
+  assert.ok(await stop.isDisabled(), 'Stop waits, so that a click meant for Archive does not stop the session')
+  await view.getByRole('button', { name: 'Reconnect' }).waitFor()
+  await shot('resumed-elsewhere')
+  await stop.click()
+  await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Archive' && !b.disabled))
+  await view.getByRole('button', { name: 'Close' }).click()
+
   // A session that is running after all is refused by the app, whatever the page asks.
   const refusal = await page.evaluate(() => window.agentManager.archiveSession('00000001'))
-  assert.deepEqual(refusal, { ok: false, detail: 'It is still running, so stop it first.' })
+  assert.deepEqual(refusal, { ok: false, detail: 'It is still running, so stop it first.', running: true })
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('sessions:archive')
     ipcMain.handle('sessions:archive', () => ({ ok: false, detail: 'Test reason' }))
@@ -102,4 +119,20 @@ await checkWindow(async ({ app, page, shot }) => {
   await open('Tidy up old notes')
   await archive.click()
   await view.getByRole('alert').getByText('Could not archive the session. Test reason').waitFor()
+  await view.getByRole('button', { name: 'Close' }).click()
+
+  // Such a refusal does not make a stopped session look like a running one, although the list still says it runs.
+  await app.evaluate(({ BrowserWindow }) => {
+    const { webContents } = BrowserWindow.getAllWindows()[0]
+    const send = webContents.send.bind(webContents)
+    webContents.send = (channel, ...args) => { if (channel !== 'sessions:changed') send(channel, ...args) }
+  })
+  await open('Choose a database')
+  await view.getByText('Demo terminal for').waitFor()
+  await stop.click()
+  await archive.click()
+  await view.getByRole('alert').getByText('Could not archive the session. Test reason').waitFor()
+  assert.ok(await archive.isVisible(), 'Archive stays')
+  assert.ok(await view.getByRole('button', { name: 'Resume' }).isVisible(), 'Resume stays')
+  assert.equal(await stop.count(), 0)
 })

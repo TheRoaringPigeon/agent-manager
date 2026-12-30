@@ -20,6 +20,7 @@ const backend = {
   trustCommand: vi.fn((cwd: string) => ({ file: 'claude.exe', args: ['/exit'], cwd })),
   startSession: vi.fn(async () => ({ ok: true as const, id: '0000000b' })),
   stopSession: vi.fn(async () => ({ ok: true as const })),
+  lastActive: vi.fn(async () => null),
   readSubagentOutput: vi.fn(async () => null)
 }
 const ides = { list: () => [{ id: 'vscode', name: 'VS Code' }], open: vi.fn(async () => ({ ok: true as const })) }
@@ -129,10 +130,15 @@ describe('actions', () => {
 
   it('archives a session only if Claude says now that it is not running', async () => {
     const answers = (next: Snapshot) => backend.readSessions.mockResolvedValueOnce(next)
-    for (const next of [failed, { ok: true, sessions: [] }, { ok: true, sessions: [listed] }] satisfies Snapshot[]) {
+    for (const next of [failed, { ok: true, sessions: [] }] satisfies Snapshot[]) {
       answers(next)
-      expect(await call(CHANNELS.archive, '0000000a')).toMatchObject({ ok: false })
+      const refusal = await call(CHANNELS.archive, '0000000a')
+      expect(refusal).toMatchObject({ ok: false })
+      expect(refusal).not.toHaveProperty('running')
     }
+    // Only this refusal says so, because the page then offers Stop again.
+    answers({ ok: true, sessions: [listed] })
+    expect(await call(CHANNELS.archive, '0000000a')).toMatchObject({ ok: false, running: true })
     expect(await call(CHANNELS.archive, '--help')).toMatchObject({ ok: false })
     expect(archive.set).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()

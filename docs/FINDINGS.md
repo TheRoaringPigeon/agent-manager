@@ -67,6 +67,8 @@ What we learned by trying things, mostly about how Claude Code behaves on Window
 - `claude --bg --resume <session-id>` brings it back with the same ids, but running and `state: blocked`, so it would show under Needs you. It must run in the session's own folder.
 - Stopping it again at once gives `state: stopped` and loses its name. The original state, such as `done`, is not brought back.
 - Resuming a conversation that does not exist does not fail. It makes an empty session with that id.
+- After a session that had finished was resumed and stopped again, `claude agents` said exactly the same about it as before. Even `startedAt`, which changes while it runs, was the old one again.
+- Its transcript was written to every time, also when it was resumed without a message. Restarting Claude's background service did not touch it. A session that never got a message has no transcript.
 
 ## What missing names found (Claude Code 2.1.358, Windows)
 

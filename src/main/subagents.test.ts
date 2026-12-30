@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nested } from '../shared/subagents'
-import { parseTranscript, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, parseTranscript, readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 let projects: string
 let folder: string
@@ -28,6 +28,15 @@ beforeEach(() => {
   mkdirSync(folder, { recursive: true })
 })
 afterEach(() => rmSync(projects, { recursive: true, force: true }))
+
+it('knows when a session last wrote to its transcript', async () => {
+  expect(await lastActive('s-1', projects)).toBeNull()
+  const path = join(projects, 'C--dev-app', 's-1.jsonl')
+  writeFileSync(path, '{}')
+  utimesSync(path, 1_000, 1_000)
+  expect(await lastActive('s-1', projects)).toBe(1_000_000)
+  expect(await lastActive('../s-1', projects)).toBeNull()
+})
 
 describe('readTitle', () => {
   const write = (...lines: object[]) =>
