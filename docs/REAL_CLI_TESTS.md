@@ -1,0 +1,100 @@
+# Testing against the real Claude CLI
+
+The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
+
+**Status:** planned on 2026-12-30. Nothing is built. Phase 1 decides whether the rest is possible.
+
+## Goal
+
+Changes that depend on how Claude Code behaves are checked by hand today. Issue #12 and alerts both ended with "please try it in a real session". Those checks should run by themselves on every pull request.
+
+**Idea:** run the real `claude.exe` against a fake Claude API, a small local server that sends scripted replies, such as "run `where.exe tsc`" or "ask the user a question". Everything our app talks to stays real. The tests need no login and no secrets, cost nothing, and get the same replies every time.
+
+| Layer | Claude | Runs | Catches |
+|---|---|---|---|
+| Unit and window tests, which exist | None, invented sessions | Every PR | Bugs in our own code |
+| Real CLI tests | Real `claude.exe`, pinned version, fake replies | Every PR | Leaked PATH, start, stop, resume, waiting states, alerts |
+| The same tests | Newest `claude.exe`, fake replies | Every night | A Claude update that breaks the app |
+
+**Not covered:** whether a person notices a notification popup, and how a real model behaves.
+
+## Safety rules
+
+These tests run the same `claude.exe` as the user's real sessions.
+
+- Always set `CLAUDE_CONFIG_DIR` to a new temporary folder, and check that it is set before every command. Without it, a command acts on the user's real sessions.
+- `claude daemon stop --any` stops every session of its config folder. Never run it without that check.
+- Record the real session list before and after an experiment, and compare. Read it only, and never write its contents to the repo.
+- The fake server listens on 127.0.0.1 only, and only in tests. The app itself still opens no ports.
+- Use invented keys. A real key or token never goes into the repo, a test or a log.
+- Clean up only the processes and folders the test made.
+
+## Phase 1: experiment
+
+On the user's computer, in `spikes/`. One real background session, in its own config folder, answered by the fake server. It should settle these questions, in this order:
+
+- [ ] Does `claude -p` get its reply from the fake server? This is the simplest case. Read https://code.claude.com/docs/en/llm-gateway-protocol first for what the server must answer.
+- [ ] Does a background session (`claude --bg`) work with an invented key? The documentation does not clearly say, and the app depends on it.
+- [ ] How are first-run setup, approval of the key and folder trust answered without a person? No documented way to skip them was found. The tests may have to answer them in a terminal, as the app's trust step does.
+- [ ] Can the fake server make a session run a command, ask a question, ask for permission, and finish? Compare what `claude agents --json --all` then reports with the tables in `docs/FINDINGS.md`.
+- [ ] Are the user's real sessions, settings and login untouched?
+
+**Done when** every question has an answer in `docs/FINDINGS.md`.
+
+**If background sessions refuse an invented key:** stop and decide with the user. The fallback is a nightly run with a real login stored as a GitHub secret. That uses the user's plan, its replies vary, and pull requests from strangers cannot use it.
+
+## Phase 2: make the app testable this way
+
+- [ ] Read subagents and titles from `CLAUDE_CONFIG_DIR` when it is set. `src/main/subagents.ts` always uses `~/.claude/projects`, so today a test would read the user's real files. This is also a gap for any user who sets that variable.
+- [ ] Give a test copy of the app its own data folder. Otherwise it shares `archive.json`, `settings.json` and the single-instance lock with the real app, so it would quit at once if that is open. Check whether Electron's `--user-data-dir` is enough before adding anything.
+
+## Phase 3: the first real CLI tests
+
+In their own folder, with their own npm script, so that `npm run test:window` stays free of Claude.
+
+- [ ] The fake server and the setup and cleanup around it, as a shared helper like `e2e/launch.mjs`
+- [ ] Issue #12: a session in another folder runs `where.exe tsc` and does not find this project's copy. It must fail without the fix in PR #35 and pass with it, so that PR stays open until this test exists
+- [ ] Alerts: a session asks a question, wants permission, and fails. Each causes one notification, and clicking it opens the session
+- [ ] Start, stop, resume and archive a session from the app
+- [ ] Subagents: one started by a session shows under it
+
+**Done when** they pass 10 times in a row on the user's computer, and fail when the behaviour they check is broken on purpose.
+
+## Phase 4: run on GitHub
+
+- [x] Decide the runner: GitHub's own Windows runners. See `docs/DECISIONS.md`
+- [ ] Workflow for every PR: typecheck, unit tests and window tests. This does not depend on the phases above and can be done first
+- [ ] Add the real CLI tests, with a pinned Claude version
+- [ ] Give the workflow read-only permissions and no secrets
+- [ ] Require the checks before merging, and update `AGENTS.md` and the PR skills
+- [ ] Nightly run with the newest Claude version. Decide how a failure reaches the user, such as a GitHub issue
+
+**Watch for:** two failures seen once on 2026-12-30 and never explained. `e2e/subagents.test.mjs` failed after about 2 seconds, and Node crashed with a segmentation fault while starting the demo through Playwright. If they happen on GitHub, find the cause instead of retrying until it passes.
+
+## Phase 5: settle open questions
+
+Use the same setup to answer these, and turn the answers into tests where that is useful.
+
+- [ ] #20: does a session resumed from the app keep running after its view is closed?
+- [ ] #21: what do failed sessions, and terminal sessions waiting for input, report?
+- [ ] #22: what happens to an archived session once Claude deletes its conversation?
+- [ ] #25: can a session whose process ended mid-work stay listed as working?
+- [ ] #26: how long can a session take before it has a status?
+- [ ] #31: can one wait cause more than one alert?
+
+## What the documentation says
+
+Read on 2026-12-30. None of it has been tried. Points marked * come from a summary of a long page, so check the wording before relying on them.
+
+| Topic | What it says | Page |
+|---|---|---|
+| Fake server | `ANTHROPIC_BASE_URL` sends requests elsewhere. It needs a key or token set too | `env-vars`, `llm-gateway` |
+| Background sessions | They sign in with stored credentials*. They take the server address from `env` in a settings file, not reliably from the shell* | `agent-view` |
+| Isolation | With `CLAUDE_CONFIG_DIR`, settings, history, login and the background service are separate* | `authentication`, `agent-view` |
+| PATH | A background session gets the PATH of the shell that started it*. Other variables are not mentioned | `agent-view` |
+| Background service | `claude daemon stop --any` stops it and its sessions*. Whether it ends by itself is not mentioned | `agent-view` |
+| Pinned version | `& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) 2.1.358` | `setup` |
+| Staying pinned | `DISABLE_AUTOUPDATER=1` | `setup` |
+| Quiet network | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` turns off telemetry and updates | `env-vars` |
+
+The pages are under `https://code.claude.com/docs/en/`.

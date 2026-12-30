@@ -31,6 +31,7 @@ Electron, TypeScript and React, with xterm.js and node-pty for the terminals. It
 ## Docs
 
 - [Roadmap](docs/ROADMAP.md): the phases and where we are
+- [Real CLI tests](docs/REAL_CLI_TESTS.md): the plan for testing against the real Claude Code, and for CI
 - [Known issues](https://github.com/TheRoaringPigeon/agent-manager/issues): problems and gaps still to deal with
 - [Findings](docs/FINDINGS.md): how Claude Code was seen to behave
 - [Decisions](docs/DECISIONS.md): what we chose and why
