@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-29: Semantic commits, merged with merge commits
+Commits and PR titles use `type(scope): summary`. PRs are merged with a merge commit, which keeps each commit and lets branches build on each other without rebasing. Squashing would give `main` a shorter history, but every branch built on a squashed one would need rebasing.
+
 ## 2026-12-29: Trust is always Claude's own question
 When Claude does not trust a folder, the app shows Claude's prompt in a terminal and the user answers it. The app never answers it, and never edits `~/.claude.json`. Trusted files can run commands without asking, so each folder is the user's decision.
 
