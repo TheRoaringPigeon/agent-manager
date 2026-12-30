@@ -1,5 +1,6 @@
 import type { IpcMain } from 'electron'
 import { CHANNELS, TRUST_TERMINAL, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
+import type { Archive } from './archive'
 import type { Backend } from './backend'
 import type { Ides } from './ides'
 import type { Terminal } from './terminal'
@@ -7,8 +8,9 @@ import type { SessionWatcher } from './watcher'
 
 interface Parts {
   backend: Backend
+  archive: Pick<Archive, 'set'>
   ides: Ides
-  watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'refresh'>
+  watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'refresh' | 'setArchived'>
   terminal: Pick<Terminal, 'open' | 'end' | 'write' | 'resize' | 'close'>
   chooseFolder: () => Promise<string | null>
 }
@@ -28,7 +30,7 @@ function isSize(value: unknown): value is TerminalSize {
 const refused = (detail: string) => ({ ok: false, detail }) as const
 
 /** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
-export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, ides, watcher, terminal, chooseFolder }: Parts): void {
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, watcher, terminal, chooseFolder }: Parts): void {
   const chosen = new Set<string>()
   const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
     && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
@@ -54,6 +56,35 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, ides,
     if (result.ok) terminal.end(id)
     watcher.refresh()
     return result
+  })
+
+  const setArchived = (sessionId: string, archived: boolean): Result => {
+    try {
+      archive.set(sessionId, archived)
+    } catch (error) {
+      return refused(error instanceof Error ? error.message : String(error))
+    }
+    watcher.setArchived(sessionId, archived)
+    // The page hears nothing until a read works, so try one now.
+    if (!watcher.latest?.ok) watcher.refresh()
+    return { ok: true }
+  }
+
+  ipc.handle(CHANNELS.archive, async (_event, id: unknown): Promise<Result> => {
+    if (!isId(id)) return refused('Not a session id.')
+    // Asks Claude again, because the board's list can be seconds old.
+    const now = await backend.readSessions()
+    if (!now.ok) return refused('Your sessions cannot be read right now.')
+    const session = now.sessions.find((s) => s.id === id)
+    if (!session) return refused('It is no longer listed.')
+    return session.live ? refused('It is still running, so stop it first.') : setArchived(session.sessionId, true)
+  })
+
+  ipc.handle(CHANNELS.restore, (_event, id: unknown): Result => {
+    const session = isId(id) && watcher.sessions.find((s) => s.id === id)
+    if (!session) return refused('It is no longer listed.')
+    // The page would not hear about the change until a read works.
+    return watcher.latest?.ok ? setArchived(session.sessionId, false) : refused('Your sessions cannot be read right now.')
   })
 
   ipc.handle(CHANNELS.ides, () => ides.list())

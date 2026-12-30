@@ -11,6 +11,9 @@ const STATUSES = new Map<string, SessionState>([
   ['idle', 'done']
 ])
 
+/** Shown for a session that Claude has not named. */
+export const UNTITLED = 'Untitled session'
+
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null)
 
 function stateOf(raw: Record<string, unknown>): SessionState {
@@ -46,9 +49,10 @@ export function parseSessions(output: string): Session[] {
       sessionId,
       cwd,
       id: text(raw.id),
-      name: text(raw.name) ?? 'Untitled session',
+      name: text(raw.name) ?? UNTITLED,
       state: stateOf(raw),
       live: isLive(raw),
+      archived: false,
       waitingFor: text(raw.waitingFor),
       startedAt: typeof raw.startedAt === 'number' ? raw.startedAt : null,
       subagents: []

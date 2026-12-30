@@ -5,6 +5,7 @@ import type { Session } from '../shared/sessions'
 import type { Subagent, SubagentEntry, SubagentOutput } from '../shared/subagents'
 
 // Claude Code's own files, whose format may change without notice. Only this file knows about it:
+//   ~/.claude/projects/<project>/<session id>.jsonl                           what the session did, and its title
 //   ~/.claude/projects/<project>/<session id>/subagents/agent-<id>.meta.json  what it is
 //   ~/.claude/projects/<project>/<session id>/subagents/agent-<id>.jsonl      what it did
 
@@ -24,14 +25,46 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null)
 const cut = (value: string, max: number) => (value.length > max ? `${value.slice(0, max)}\n… (cut short)` : value)
 
-/** Finds the folder by session id, because how Claude names project folders is not documented. */
-async function findFolder(sessionId: string, projects: string): Promise<string | null> {
+/** Looks in every project, because how Claude names project folders is not documented. */
+async function findInProjects(sessionId: string, projects: string, ...path: string[]): Promise<string | null> {
   if (!/^[\w-]+$/.test(sessionId)) return null
   for (const project of await readdir(projects).catch(() => [])) {
-    const folder = join(projects, project, sessionId, 'subagents')
-    if (await stat(folder).then((s) => s.isDirectory(), () => false)) return folder
+    const found = join(projects, project, ...path)
+    if (await stat(found).then(() => true, () => false)) return found
   }
   return null
+}
+
+const findFolder = (sessionId: string, projects: string) => findInProjects(sessionId, projects, sessionId, 'subagents')
+
+/**
+ * What was found in each transcript, so that long ones are not read again and again. A title is kept
+ * once found, even if Claude writes a new one later, because the session list soon has a name anyway.
+ */
+const titles = new Map<string, { size: number; title: string | null }>()
+
+/**
+ * The title Claude gives a session during its first reply. The session list gets a name only with the
+ * second message, or never if the session is stopped before that. Null if there is no title yet.
+ */
+export async function readTitle(sessionId: string, projects = PROJECTS): Promise<string | null> {
+  const path = await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
+  if (!path) return null
+  try {
+    const known = titles.get(path)
+    if (known?.title || known?.size === (await stat(path)).size) return known.title
+    const content = await readFile(path)
+    let title: string | null = null
+    for (const line of content.toString('utf8').split('\n')) {
+      // Checked first, because parsing every line of a long transcript is slow.
+      const item = line.includes('"ai-title"') ? parseLine(line) : null
+      if (item?.type === 'ai-title') title = text(item.aiTitle) ?? title
+    }
+    titles.set(path, { size: content.length, title })
+    return title
+  } catch {
+    return null
+  }
 }
 
 interface Found {

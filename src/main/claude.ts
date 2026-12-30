@@ -4,9 +4,9 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Backend, Command } from './backend'
-import type { Result, Snapshot, StartResult } from '../shared/sessions'
-import { parseSessions, parseStartedId } from './parse'
-import { readSubagentOutput, readSubagents } from './subagents'
+import type { Result, Session, Snapshot, StartResult } from '../shared/sessions'
+import { parseSessions, parseStartedId, UNTITLED } from './parse'
+import { readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 const run = promisify(execFile)
 const TIMEOUT = 15_000
@@ -40,12 +40,15 @@ async function runClaude(path: string, args: string[], cwd = homedir()): Promise
   return (await running).stdout
 }
 
+/** Claude may also name a new session after its id. */
+const nameOf = async (s: Session) => (s.name === UNTITLED || s.name === s.id ? await readTitle(s.sessionId) ?? s.name : s.name)
+
 async function readSessions(): Promise<Snapshot> {
   const claude = findClaude()
   if ('error' in claude) return { ok: false, ...claude }
   try {
     const sessions = parseSessions(await runClaude(claude.path, ['agents', '--json', '--all']))
-    return { ok: true, sessions: await Promise.all(sessions.map(async (s) => ({ ...s, subagents: await readSubagents(s) }))) }
+    return { ok: true, sessions: await Promise.all(sessions.map(async (s) => ({ ...s, name: await nameOf(s), subagents: await readSubagents(s) }))) }
   } catch (error) {
     return { ok: false, error: 'list-failed', detail: failureDetail(error) }
   }

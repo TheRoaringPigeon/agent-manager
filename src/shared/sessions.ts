@@ -13,6 +13,8 @@ export interface Session {
   state: SessionState
   /** False once its process has ended, whatever its state. The conversation is kept and can be resumed. */
   live: boolean
+  /** True if the user took it off the board. Only this app knows, not Claude. */
+  archived: boolean
   /** Why a blocked session is waiting, in Claude's words. */
   waitingFor: string | null
   /** When the session started, in epoch milliseconds. */
@@ -52,6 +54,8 @@ export const CHANNELS = {
   changed: 'sessions:changed',
   start: 'sessions:start',
   stop: 'sessions:stop',
+  archive: 'sessions:archive',
+  restore: 'sessions:restore',
   chooseFolder: 'folders:choose',
   ides: 'ides:list',
   ideOpen: 'ides:open',
@@ -75,6 +79,10 @@ export interface AgentManagerApi {
   startSession(cwd: string): Promise<StartResult>
   /** Ends the session but keeps its conversation. Opening its terminal resumes it. */
   stopSession(id: string): Promise<Result>
+  /** Takes a session off the board. Refused while it is running. */
+  archiveSession(id: string): Promise<Result>
+  /** Puts an archived session back on the board, without starting it. */
+  restoreSession(id: string): Promise<Result>
   /** Asks the user for a folder. Null if they cancel. */
   chooseFolder(): Promise<string | null>
   /** The IDEs that are installed, best first. */

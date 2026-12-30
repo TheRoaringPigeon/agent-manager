@@ -7,13 +7,17 @@ import { OpenInIde } from './OpenInIde'
 import { SubagentList, SubagentView } from './Subagents'
 import { TerminalPane } from './TerminalPane'
 
+/** So that the second click of a double click on Stop cannot archive. Windows counts clicks up to half a second apart. */
+const ARCHIVE_DELAY = 1_000
+
 /** One session, open over the board. `session` is missing until a new one is first listed, or once it is gone. */
-export function SessionView({ id, session, outOfDate, onClose }: {
+export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
   /** Null if the session belongs to another terminal. Then only its subagents can be watched. */
   id: string | null
   session: Session | undefined
   /** True while the session list cannot be read. */
   outOfDate: boolean
+  onArchived: () => void
   onClose: () => void
 }) {
   // Known before the list says so, which may be a while if it cannot be read.
@@ -26,11 +30,20 @@ export function SessionView({ id, session, outOfDate, onClose }: {
   // Separate, because opening an IDE says nothing about the session's own problem.
   const [ideProblem, setIdeProblem] = useState<string>()
   const [stopping, setStopping] = useState(false)
+  // Straight away if it was not running when opened.
+  const [canArchive, setCanArchive] = useState(!live)
+  const [archiving, setArchiving] = useState(false)
   const [subagentId, setSubagentId] = useState<string | null>(null)
   const subagents = session?.subagents ?? []
   const subagent = subagents.find((s) => s.id === subagentId)
   const watching = subagent !== undefined
   const main = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (live) return setCanArchive(false)
+    const timer = setTimeout(() => setCanArchive(true), ARCHIVE_DELAY)
+    return () => clearTimeout(timer)
+  }, [live])
 
   useEffect(() => {
     if (watching) return
@@ -45,6 +58,9 @@ export function SessionView({ id, session, outOfDate, onClose }: {
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'w') {
         event.preventDefault()
         onClose()
+      } else if (event.repeat && event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+        // Holding Enter on Stop would go on to press Resume, which gets focus next.
+        event.preventDefault()
       } else if (watching && event.key === 'Escape') {
         // Goes back to the session instead of closing it, wherever focus is.
         event.preventDefault()
@@ -70,6 +86,14 @@ export function SessionView({ id, session, outOfDate, onClose }: {
     setStopped(result.ok)
     setProblem(result.ok ? undefined : `Could not stop the session. ${result.detail}`)
   }
+  const archive = async () => {
+    if (id === null) return
+    setArchiving(true)
+    const result = await window.agentManager.archiveSession(id)
+    setArchiving(false)
+    if (result.ok) onArchived()
+    else setProblem(`Could not archive the session. ${result.detail}`)
+  }
 
   return (
     <Modal className="session" label={name} onClose={onClose}>
@@ -81,7 +105,11 @@ export function SessionView({ id, session, outOfDate, onClose }: {
         <h2>{name}</h2>
         <span className="path">{session?.cwd}</span>
         {session && <OpenInIde cwd={session.cwd} onProblem={setIdeProblem} />}
-        {live && id !== null && <button onClick={() => void stop()} disabled={stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>}
+        {/* The keys make these separate buttons, so focus does not pass from one to the other. While its terminal is open
+            the session is either ending or resuming, and Archive only holds the place. */}
+        {id !== null && (live
+          ? <button key="stop" className="stop" onClick={() => void stop()} disabled={stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>
+          : <button key="archive" className="stop" onClick={() => void archive()} disabled={!canArchive || !ended || archiving}>Archive</button>)}
         <button onClick={onClose} title="Close (Ctrl+Shift+W). The session keeps running.">Close</button>
       </header>
       {problem && <p className="problem" role="alert">{problem}</p>}
@@ -105,7 +133,7 @@ export function SessionView({ id, session, outOfDate, onClose }: {
             <footer>
               <span>{live ? 'The terminal closed.' : 'This session is not running. Its conversation is kept.'}</span>
               {/* Does not take focus from a subagent's output that is being read. */}
-              <button className="primary" autoFocus={!watching} onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>
+              <button className="primary" autoFocus={!watching} disabled={archiving} onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>
             </footer>
           )}
         </div>
