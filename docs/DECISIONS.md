@@ -19,7 +19,8 @@ Archiving takes a session off the board and lists it in a separate Archived tab,
 
 The plan is to reuse the CLI: `claude rm <id>` to archive, and `claude --bg --resume <session-id>` to restore. Neither has been tried yet. To settle when building it:
 - The CLI may not list a session after `rm`, so the app probably has to remember archived ones itself.
-- `rm` also deletes a worktree that Claude made for the session, if it judges that safe. Say so before archiving.
+- `rm` also deletes a worktree that Claude made for the session, and refuses if that is not safe, such as with unpushed commits. Say so before archiving, and show a refusal instead of forcing it.
+- A finished session can still have a live program. Decide with the user whether Archive stops it first, or appears only once it is stopped.
 - Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. The tab must handle one that can no longer be restored.
 
 ## 2026-12-29: Electron, TypeScript and React
