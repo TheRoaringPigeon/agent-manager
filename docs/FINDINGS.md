@@ -2,6 +2,13 @@
 
 What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
+## What issue #11 found (Claude Code 2.1.358, Windows)
+
+- Only a session with a running process has a `status` and a `pid`. One that was waiting when its process ended stays `state: blocked` without them.
+- A starting session looks the same, but only briefly: in one try it had a `status` about 2 seconds after it was first listed.
+- When a waiting session's process was ended from outside, Claude started it again within about 11 seconds.
+- Claude's documentation says a waiting session stays listed as waiting after a shutdown, and that Claude may end the process of one left unattached for an hour. It says one that was working is listed as failed after a shutdown. None of this was tried.
+
 ## What phase 2 found (Claude Code 2.1.358, Windows)
 
 - `claude attach` works inside Electron through node-pty and xterm.js: display, typing, replies and resizing. The session keeps running after the window closes.
