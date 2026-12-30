@@ -58,7 +58,7 @@ What we learned by trying things, mostly about how Claude Code behaves on Window
 
 ## What the IDE step found
 
-- electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. `src/main/environment.ts` removes it at startup.
+- electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. It also sets `ELECTRON_EXEC_PATH`, which makes another electron-vite project run this project's Electron. npm puts `node_modules/.bin` of this project and of every folder above it first on PATH, and describes the project in `npm_` variables. `src/main/environment.ts` removes all of these at startup.
 - Only VS Code was tested for real. Cursor, Windsurf and VS Code Insiders are listed too, but were not installed here.
 
 ## What trying archive commands found (Claude Code 2.1.358, Windows)

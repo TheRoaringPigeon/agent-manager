@@ -16,6 +16,8 @@ import { Settings } from './settings'
 import { Terminal } from './terminal'
 import { SessionWatcher } from './watcher'
 
+// Read before the next line removes it.
+const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 // Before anything is started, so that no IDE, terminal or `claude` inherits them.
 removeLauncherVariables(process.env)
 
@@ -28,7 +30,6 @@ app.setAppUserModelId(demo ? 'agent-manager.demo' : 'agent-manager')
 const VISIBLE_DELAY = demo ? 300 : 3_000
 const HIDDEN_DELAY = 10_000
 
-const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 const page = join(__dirname, '../renderer/index.html')
 const pageUrl = devUrl ?? pathToFileURL(page).href
 
