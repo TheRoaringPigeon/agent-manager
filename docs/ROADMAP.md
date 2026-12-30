@@ -17,9 +17,9 @@ If this phase fails, revisit the stack before building more.
 - [x] Confirm sessions keep running when the app closes
 
 ## 3. Read-only board
-- [ ] Session list with live updates
-- [ ] Rows by project folder, columns from config
-- [ ] View-only cards for sessions started elsewhere
+- [x] Session list with live updates
+- [x] Rows by project folder, columns from config
+- [x] View-only cards for sessions started elsewhere
 
 ## 4. Interact
 - [ ] Click a card to open its live terminal

@@ -1,10 +1,10 @@
 # Current task
 
-**Phase:** 3. Read-only board (not started)
+**Phase:** 4. Interact (not started)
 
-**Now:** phase 2 passed. The throwaway test is in `spikes/attach`.
+**Now:** phase 3 is built, checked against real sessions, and through a debate review with all findings fixed. The board is view only.
 
-**Next:** set up the real Electron + TypeScript + React app, then build the live board.
+**Next:** click a card to open its live terminal, then New session, Resume and Stop.
 
 **Blocked on:** nothing.
 
@@ -26,7 +26,7 @@
 
 ## Still to check
 
-- What failed and stopped sessions report.
+- What failed sessions report. Stopped ones report `state: stopped` and no `status`.
 - What a normal terminal session reports while waiting for input.
 - Whether subagents that start their own subagents appear in the same folder.
 
@@ -34,9 +34,7 @@
 
 The spike has these problems, left unfixed on purpose. The real app must not.
 
-Board (phase 3):
-- Links open in the default browser. The app window never navigates away or opens other pages.
-- If `claude` is missing, or only a `.cmd` shim exists, show a clear message. Never fall back to a shell.
+Board: done in phase 3 (links open in the browser, and a missing `claude` or lone `.cmd` shim shows a message).
 
 Terminals (phase 4):
 - Shift+Enter adds a new line instead of sending.

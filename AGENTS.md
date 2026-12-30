@@ -1,0 +1,53 @@
+# agent-manager
+
+Windows desktop app (Electron, TypeScript, React) that shows and controls Claude Code sessions.
+
+## Start here
+
+Read `docs/CURRENT_TASK.md` first, then `docs/ROADMAP.md`. Check `docs/DECISIONS.md` before changing direction.
+
+## Where things are
+
+Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its output into sessions, `watcher.ts` repeats that on a timer, `index.ts` sends changes through the preload script, and React draws the board.
+
+| To change | Look in |
+|---|---|
+| Finding and running `claude.exe` | `src/main/claude.ts` |
+| Reading Claude's output | `src/main/parse.ts` |
+| How often sessions refresh | `src/main/watcher.ts`, delays in `src/main/index.ts` |
+| The window, its security settings, IPC handlers | `src/main/index.ts` |
+| What the page may ask the app to do | `AgentManagerApi` in `src/shared/sessions.ts`, wired up in `src/preload/index.ts` |
+| Session states and shared types | `src/shared/sessions.ts` |
+| Board columns | `src/shared/columns.ts` |
+| Grouping by folder | `src/shared/workspaces.ts` |
+| What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board) |
+| Content Security Policy | `electron.vite.config.ts` |
+| Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
+| Invented sessions for the demo and window test | `src/main/demo.ts` |
+
+Unit tests sit beside the code as `*.test.ts`. The window test is `e2e/board.mjs`, and its expected counts depend on `demo.ts`.
+
+`spikes/` holds throwaway experiments. Learn from them, but do not build on them.
+
+## Keep the docs current
+
+- `docs/CURRENT_TASK.md`: update when a task starts, finishes or gets blocked.
+- `docs/ROADMAP.md`: tick items only once they are verified working.
+- `docs/DECISIONS.md`: add an entry for any choice that would be costly to reverse.
+- The table above: update it when files are added, moved or change purpose.
+
+## Checks
+
+Run `npm run typecheck`, `npm test` and `npm run test:window` before calling work done. Take screenshots from the demo (`npm run demo`), never from real sessions.
+
+## Code reviews
+
+When the user asks for a code review, follow `.agents/skills/debate-review/SKILL.md`. Critics and defenders argue, a supervisor judges, and the user settles judgement calls.
+
+## Rules
+
+- This repo is public. Never commit photos, transcripts, session data, tokens or personal details.
+- Reuse the Claude CLI (`claude agents --json --all`, `--bg`, `attach`, `logs`, `stop`) before building our own version.
+- Session state never refers to board columns. Columns are one ordered config list that maps states to columns.
+- The app opens no network ports. Keep Electron context isolation on, and expose only specific actions to the React side.
+- Commit only when the user asks.
