@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. Next is phase 4, running everything on GitHub. The #12 test failed once for an unknown reason, see "Watch for".
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. **Paused on 2026-12-30 in phase 4**, because GitHub started no jobs that day. See "Where phase 4 stopped". The work is on branch `test/real-cli-spike`, with no pull request until the feature is finished. The #12 test failed once for an unknown reason, see "Watch for".
 
 ## Goal
 
@@ -69,7 +69,19 @@ In `e2e-cli/`, run with `npm run test:cli`, so that `npm run test:window` stays 
 - [ ] Add the real CLI tests, with a pinned Claude version
 - [ ] Give the workflow read-only permissions and no secrets
 - [ ] Require the checks before merging, and update `AGENTS.md` and the PR skills
+- [ ] Before merging, take `test/real-cli-spike` out of the workflow's `push` list. It is there only so that the workflow runs without a pull request
 - [ ] Nightly run with the newest Claude version. Decide how a failure reaches the user, such as a GitHub issue
+
+### Where phase 4 stopped
+
+`.github/workflows/checks.yml` is written, with typecheck, unit tests and window tests, read-only permissions and no secrets. **It has never run**, so nothing is known about how the tests behave on GitHub's machines. Every job stayed queued during an incident at GitHub, "Run start delays for Actions runners": https://stspg.io/8nth7qgx66br.
+
+To continue:
+
+1. Bring `main` into the branch.
+2. Check that the incident is over, then look at `gh run list --branch test/real-cli-spike`. If the last run never started, `gh run rerun <id>` or a new push starts another.
+3. Fix what fails on GitHub, and only then tick the workflow above.
+4. Add the real CLI tests.
 
 **Watch for:** the tests keep the computer busy. On the user's, with 12 cores, three at once used all of them for about 14 seconds, up to half of that by Windows Defender. GitHub's runners are smaller, so the tests may have to run one at a time there.
 
