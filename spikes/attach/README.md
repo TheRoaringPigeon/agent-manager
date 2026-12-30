@@ -6,4 +6,4 @@ Throwaway test that runs `claude attach` in an Electron window.
 
 Get a session id from `claude agents --json --all` (background sessions only).
 
-Known problems are listed in `docs/CURRENT_TASK.md`. Do not build on this code.
+What it taught us is in `docs/FINDINGS.md`. Do not build on this code.

@@ -4,7 +4,7 @@ Windows desktop app (Electron, TypeScript, React) that shows and controls Claude
 
 ## Start here
 
-Read `docs/CURRENT_TASK.md` first, then `docs/ROADMAP.md`. Known problems are in GitHub Issues: `gh issue list`. Check `docs/DECISIONS.md` before changing direction.
+Read `docs/CURRENT_TASK.md` first, if it is there, then `docs/ROADMAP.md`. `docs/FINDINGS.md` says how Claude Code was seen to behave. Known problems are in GitHub Issues: `gh issue list`. Check `docs/DECISIONS.md` before changing direction.
 
 ## Where things are
 
@@ -38,7 +38,8 @@ Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs`
 
 ## Keep the docs current
 
-- `docs/CURRENT_TASK.md`: update when a task starts, finishes or gets blocked.
+- `docs/CURRENT_TASK.md`: update when a task starts, finishes or gets blocked. Git ignores it, so it exists only on the user's computer. Create it if it is missing, and keep nothing there that others need.
+- `docs/FINDINGS.md`: add what trying something showed that the code does not.
 - `docs/ROADMAP.md`: tick items only once they are verified working.
 - `docs/DECISIONS.md`: add an entry for any choice that would be costly to reverse.
 - The table above: update it when files are added, moved or change purpose.
