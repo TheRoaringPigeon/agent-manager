@@ -62,7 +62,14 @@ await checkWindow(async ({ app, page, shot }) => {
   await search.fill('no such session')
   await page.getByText('No archived session matches.').waitFor()
   await search.fill('')
-  await page.getByRole('button', { name: `Restore ${upload}` }).click()
+  // A double click restores only one, although the next row moves under the pointer.
+  const restoreAt = await page.getByRole('button', { name: `Restore ${upload}` }).boundingBox()
+  for (let i = 0; i < 2; i++) {
+    await page.mouse.click(restoreAt.x + restoreAt.width / 2, restoreAt.y + restoreAt.height / 2)
+    await page.waitForTimeout(150)
+  }
+  await page.waitForTimeout(500)
+  assert.equal(await items.count(), 1)
   await page.getByRole('button', { name: 'Restore Tidy up old notes' }).click()
   await page.getByText('Nothing archived.').waitFor()
   await tab('Board')

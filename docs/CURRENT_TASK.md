@@ -2,7 +2,7 @@
 
 **Phase:** 6. Polish
 
-**Now:** archiving sessions is built, checked and reviewed on `feat/archive`, with no pull request yet. The behaviour is in `docs/DECISIONS.md`.
+**Now:** archiving sessions is built, checked and reviewed, and has a pull request from `feat/archive`. The behaviour is in `docs/DECISIONS.md`.
 
 **Next:** the user picks the next item from phase 6: alerts, the new badge, the side panel, the installer or CI.
 
@@ -71,7 +71,6 @@
 
 Found by reviews on 2026-12-29 and not fixed yet.
 
-- **Double-clicking Restore can restore two sessions.** The row disappears at once, so the second click lands on the next row's button in `src/renderer/src/Archived.tsx`. Confirmed from the code, not yet tried in a window. Disabling every Restore button for about half a second after a click would stop it.
 - **A resumed session can stay archived.** It returns to the board only if a read sees it running. One that is resumed and stopped again while the app is closed is missed. Rare.
 - **Archive can show when Stop should.** If a session is stopped in the app and resumed elsewhere while still open in the app, Archive is refused with "stop it first". Closing and opening it again brings Stop back.
 
