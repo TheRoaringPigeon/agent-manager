@@ -37,7 +37,7 @@ How it behaves, as the user decided:
 - A session must be stopped first, in a separate step. Once it is, Archive takes the place of the Stop button. The app also asks Claude again, and refuses to archive a session that is still running.
 - When Stop turns into Archive while the session is open, Archive stays disabled for one second, so that a double click cannot do both. The same goes for Stop when it takes the place of Archive, because the session was resumed, here or somewhere else: a click meant for Archive would otherwise interrupt its work without asking. Focus does not move from one to the other.
 - There is no confirmation. After archiving, the board shows "Archived" with Undo. It stays until it is dismissed or the user does something else, and never expires by itself.
-- An archived session that starts running again, such as from a terminal, returns to the board by itself, so nothing runs unseen.
+- An archived session that starts running again, such as from a terminal, returns to the board by itself, so nothing runs unseen. So does one that ran and stopped again while the app was closed. Claude's list does not show that, so `archive.json` keeps when each session was archived, and the app compares that with the session's transcript once, when it starts.
 
 Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. What an archived session does then has not been seen.
 

@@ -41,7 +41,7 @@ let win: BrowserWindow | null = null
 let viewing: string | null = null
 
 const backend = demo ? demoBackend : claudeBackend
-const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive.json'))
+const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive.json'), backend.lastActive)
 const settings = new Settings(demo ? null : join(app.getPath('userData'), 'settings.json'))
 const results = new Results(demo ? null : join(app.getPath('userData'), 'seen.json'), LINGER, () => win?.isFocused() ?? false)
 const alerts = new Alerts()

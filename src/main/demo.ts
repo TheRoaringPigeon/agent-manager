@@ -146,6 +146,7 @@ export const demoBackend: Backend = {
     sessions = [...sessions, { ...session(n, '', 'New session', { state: 'blocked' }), id, cwd, startedAt: Date.now() }]
     return { ok: true, id }
   },
+  lastActive: async () => null,
   async readSubagentOutput(_sessionId, subagentId, size) {
     // The working one does another step every second.
     const seconds = subagentId === 'a2' ? Math.floor((Date.now() - startedAt) / 1000) : 0

@@ -67,6 +67,12 @@ export async function readTitle(sessionId: string, projects = PROJECTS): Promise
   }
 }
 
+/** When a session last wrote to its transcript, which it does even when resumed without a message. Null if it has none. */
+export async function lastActive(sessionId: string, projects = PROJECTS): Promise<number | null> {
+  const path = await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
+  return path ? stat(path).then((s) => s.mtimeMs, () => null) : null
+}
+
 interface Found {
   subagent: Subagent
   startedAt: number
