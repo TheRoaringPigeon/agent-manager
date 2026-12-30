@@ -67,8 +67,26 @@
 - The later name can be worded slightly differently from the title.
 - A session that never got a message has neither, nor a transcript, so it stays "Untitled session".
 
+## Known problems in archiving
+
+Found by reviews on 2026-12-29 and not fixed yet.
+
+- **The archive list can be lost.** `load` in `src/main/archive.ts` treats every error as an empty list. If `archive.json` exists but cannot be read when the app starts, such as while another program has it locked, the next archive or restore overwrites it. Reproduced with a simulated lock: three archived sessions became only the new one. Fix this before merging: only a missing file should count as empty, and a list that could not be read must not be overwritten.
+- **Double-clicking Restore can restore two sessions.** The row disappears at once, so the second click lands on the next row's button in `src/renderer/src/Archived.tsx`. Confirmed from the code, not yet tried in a window. Disabling every Restore button for about half a second after a click would stop it.
+- **A resumed session can stay archived.** It returns to the board only if a read sees it running. One that is resumed and stopped again while the app is closed is missed. Rare.
+- **Archive can show when Stop should.** If a session is stopped in the app and resumed elsewhere while still open in the app, Archive is refused with "stop it first". Closing and opening it again brings Stop back.
+
+## Known problems with open sessions
+
+Found on 2026-12-30 while testing the review skill on the phase 4 code. Still in the app, not fixed yet.
+
+- **Typing can restart a session that just ended.** When a terminal ends, Resume or Reconnect takes focus (`autoFocus` in `src/renderer/src/SessionView.tsx`), so the next Space or Enter presses it, and what follows is typed into the session. Seen in a browser copy of the phase 4 page.
+- **Opening a waiting session after a restart resumes it without asking.** `isLive` in `src/main/parse.ts` counts `blocked` without a `status` as running. Claude's documentation says that is how such a session is listed after a shutdown. Not seen for real yet.
+- **Sessions inherit this project's tools.** `npm start` puts this project's `node_modules/.bin` first on PATH, and `src/main/environment.ts` removes only the `NODE_ENV` variables. A command such as `tsc` in a session started for another project may run this project's copy. That the app passes it on is proven. Whether it reaches commands inside a session is not.
+
 ## Still to check
 
+- Whether a session that was resumed from the app keeps running after its view is closed. Only sessions that were already running have been checked.
 - What failed sessions report. Stopped ones report `state: stopped` and no `status`.
 - What a normal terminal session reports while waiting for input.
 
