@@ -2,9 +2,9 @@
 
 **Phase:** 6. Polish
 
-**Now:** typing can no longer restart a session that just ended. Fixed, checked and reviewed, with a pull request from `fix/resume-focus`.
+**Now:** two pull requests are waiting to be merged, in this order: `fix/resume-focus` (typing can no longer restart a session that just ended), then `docs/known-issues` (known problems move from this file to GitHub Issues).
 
-**Next:** the user picks from phase 6: alerts, the new badge, the side panel, the installer or CI.
+**Next:** the user picks from phase 6 (alerts, the new badge, the side panel, the installer or CI) or an open GitHub issue.
 
 **Blocked on:** nothing.
 
@@ -66,26 +66,6 @@
 - A session started without a prompt gets its title in the transcript during the first reply, as an `ai-title` line. In the one session looked at, `claude agents` had a `name` only from the second message. The app uses the title until then.
 - The later name can be worded slightly differently from the title.
 - A session that never got a message has neither, nor a transcript, so it stays "Untitled session".
-
-## Known problems in archiving
-
-Found by reviews on 2026-12-29 and not fixed yet.
-
-- **A resumed session can stay archived.** It returns to the board only if a read sees it running. One that is resumed and stopped again while the app is closed is missed. Rare.
-- **Archive can show when Stop should.** If a session is stopped in the app and resumed elsewhere while still open in the app, Archive is refused with "stop it first". Closing and opening it again brings Stop back.
-
-## Known problems with open sessions
-
-Found on 2026-12-30 while testing the review skill on the phase 4 code. Still in the app, not fixed yet.
-
-- **Opening a waiting session after a restart resumes it without asking.** `isLive` in `src/main/parse.ts` counts `blocked` without a `status` as running. Claude's documentation says that is how such a session is listed after a shutdown. Not seen for real yet.
-- **Sessions inherit this project's tools.** `npm start` puts this project's `node_modules/.bin` first on PATH, and `src/main/environment.ts` removes only the `NODE_ENV` variables. A command such as `tsc` in a session started for another project may run this project's copy. That the app passes it on is proven. Whether it reaches commands inside a session is not.
-
-## Still to check
-
-- Whether a session that was resumed from the app keeps running after its view is closed. Only sessions that were already running have been checked.
-- What failed sessions report. Stopped ones report `state: stopped` and no `status`.
-- What a normal terminal session reports while waiting for input.
 
 ## Requirements from the spike review
 

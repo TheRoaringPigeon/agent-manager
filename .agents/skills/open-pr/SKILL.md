@@ -21,7 +21,7 @@ Commit format and branch names are in `AGENTS.md`, under "Commits and pull reque
 
 - Run every check listed under "Checks" in `AGENTS.md`. If one fails, stop and tell the user.
 - The repo is public, and so is everything pushed to it. Read every commit with `git log -p <base>..HEAD`, not only the combined diff, which hides anything added and later removed. Look for photos, transcripts, session data, session links, tokens, email addresses (noreply ones are fine), and personal names or paths. If you find any, stop before pushing. Removing it in a later commit does not hide it.
-- Make sure the docs listed under "Keep the docs current" match the change.
+- Make sure the docs listed under "Keep the docs current" match the change. Every known gap that will outlive this PR has a GitHub issue, as described under "Known problems" there.
 
 ## 3. Push and open
 
@@ -34,13 +34,13 @@ The title uses the commit format. With several commits, it describes the change 
 What is different for the user or the next developer.
 
 ## Why
-The problem it solves, and any choice a reviewer might question.
+The problem it solves, and any choice a reviewer might question. If it fixes an issue, end with `Fixes #<number>`.
 
 ## How it was tested
 The checks that ran and their results, and what was tried by hand. Say what was not tested.
 
 ## Known gaps
-What is unfinished or left for later. Leave this section out if there is nothing.
+What is unfinished or left for later, with its issue number. Leave this section out if there is nothing.
 ```
 
 - Say only what is true of this branch now. Do not copy test counts from an earlier run.
