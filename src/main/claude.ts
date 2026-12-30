@@ -58,6 +58,15 @@ function attachCommand(id: string): Command | { error: string } {
   return 'error' in claude ? { error: NOT_FOUND } : { file: claude.path, args: ['attach', id] }
 }
 
+/** Claude asks about trust before it does anything else. The /exit then ends it, so it never becomes a session. */
+function trustCommand(cwd: string): Command | { error: string } {
+  const claude = findClaude()
+  return 'error' in claude ? { error: NOT_FOUND } : { file: claude.path, args: ['/exit'], cwd }
+}
+
+/** Not the home folder's refusal, which starts the same. Trust there is never recorded, so its prompt cannot help. */
+const NEEDS_TRUST = /^Workspace not trusted\. Run `claude` in .+ accept the trust prompt/m
+
 async function startSession(cwd: string): Promise<StartResult> {
   const claude = findClaude()
   if ('error' in claude) return { ok: false, detail: NOT_FOUND }
@@ -66,7 +75,8 @@ async function startSession(cwd: string): Promise<StartResult> {
     const id = parseStartedId(output)
     return id ? { ok: true, id } : { ok: false, detail: output.trim() || 'Claude did not say which session it started.' }
   } catch (error) {
-    return { ok: false, detail: cliMessage(error) }
+    const detail = cliMessage(error)
+    return { ok: false, detail, untrusted: NEEDS_TRUST.test(detail) }
   }
 }
 
@@ -87,4 +97,4 @@ function cliMessage(error: unknown): string {
   return stderr || failureDetail(error)
 }
 
-export const claudeBackend: Backend = { readSessions, attachCommand, startSession, stopSession, readSubagentOutput }
+export const claudeBackend: Backend = { readSessions, attachCommand, trustCommand, startSession, stopSession, readSubagentOutput }

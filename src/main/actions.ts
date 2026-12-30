@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron'
-import { CHANNELS, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
+import { CHANNELS, TRUST_TERMINAL, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
 import type { Backend } from './backend'
 import type { Terminal } from './terminal'
 import type { SessionWatcher } from './watcher'
@@ -13,6 +13,8 @@ interface Parts {
 
 /** Only short ids, because the CLI would also accept names and options. */
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}$/.test(value)
+
+const isTerminal = (value: unknown): value is string => value === TRUST_TERMINAL || isId(value)
 
 const isCount = (value: unknown) => Number.isInteger(value) && Number(value) > 0 && Number(value) <= 1000
 
@@ -69,13 +71,19 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, watch
     return 'error' in command ? refused(command.error) : terminal.open(id, command, size)
   })
 
+  ipc.handle(CHANNELS.terminalTrust, (_event, cwd: unknown, size: unknown): Result => {
+    if (!isKnownFolder(cwd) || !isSize(size)) return refused('Choose the folder again.')
+    const command = backend.trustCommand(cwd)
+    return 'error' in command ? refused(command.error) : terminal.open(TRUST_TERMINAL, command, size)
+  })
+
   ipc.on(CHANNELS.terminalInput, (_event, id: unknown, data: unknown) => {
-    if (isId(id) && typeof data === 'string') terminal.write(id, data)
+    if (isTerminal(id) && typeof data === 'string') terminal.write(id, data)
   })
   ipc.on(CHANNELS.terminalResize, (_event, id: unknown, size: unknown) => {
-    if (isId(id) && isSize(size)) terminal.resize(id, size)
+    if (isTerminal(id) && isSize(size)) terminal.resize(id, size)
   })
   ipc.on(CHANNELS.terminalClose, (_event, id: unknown) => {
-    if (isId(id)) terminal.close(id)
+    if (isTerminal(id)) terminal.close(id)
   })
 }

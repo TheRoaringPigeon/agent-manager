@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CHANNELS, type Session, type Snapshot } from '../shared/sessions'
+import { CHANNELS, TRUST_TERMINAL, type Session, type Snapshot } from '../shared/sessions'
 import { addActions } from './actions'
 import { parseStartedId } from './parse'
 
@@ -17,6 +17,7 @@ let handlers: Map<string, Handler>
 const backend = {
   readSessions: vi.fn(),
   attachCommand: vi.fn((id: string) => ({ file: 'claude.exe', args: ['attach', id] })),
+  trustCommand: vi.fn((cwd: string) => ({ file: 'claude.exe', args: ['/exit'], cwd })),
   startSession: vi.fn(async () => ({ ok: true as const, id: '0000000b' })),
   stopSession: vi.fn(async () => ({ ok: true as const })),
   readSubagentOutput: vi.fn(async () => null)
@@ -42,6 +43,21 @@ describe('actions', () => {
     expect(await call(CHANNELS.start, 'C:\\dev\\chosen')).toEqual({ ok: true, id: '0000000b' })
     expect(await call(CHANNELS.start, listed.cwd)).toMatchObject({ ok: true })
     expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks about trust only for listed or chosen folders', () => {
+    expect(call(CHANNELS.terminalTrust, 'C:\\dev\\other', size)).toMatchObject({ ok: false })
+    expect(call(CHANNELS.terminalTrust, listed.cwd, null)).toMatchObject({ ok: false })
+    expect(terminal.open).not.toHaveBeenCalled()
+    expect(call(CHANNELS.terminalTrust, listed.cwd, size)).toEqual({ ok: true })
+    expect(terminal.open).toHaveBeenCalledWith(TRUST_TERMINAL, { file: 'claude.exe', args: ['/exit'], cwd: listed.cwd }, size)
+    call(CHANNELS.terminalInput, TRUST_TERMINAL, 'y')
+    expect(terminal.write).toHaveBeenCalledWith(TRUST_TERMINAL, 'y')
+    call(CHANNELS.terminalResize, TRUST_TERMINAL, size)
+    expect(terminal.resize).toHaveBeenCalledWith(TRUST_TERMINAL, size)
+    call(CHANNELS.terminalClose, TRUST_TERMINAL)
+    expect(terminal.close).toHaveBeenCalledWith(TRUST_TERMINAL)
+    expect(call(CHANNELS.terminalOpen, TRUST_TERMINAL, size)).toMatchObject({ ok: false })
   })
 
   it.each(['--help', 'my session', '0000000A', '0000000a ', '', null, ['0000000a']])('refuses %j as an id', async (id) => {

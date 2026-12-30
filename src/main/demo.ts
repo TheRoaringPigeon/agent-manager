@@ -1,3 +1,6 @@
+import { existsSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Session } from '../shared/sessions'
 import type { Subagent, SubagentEntry } from '../shared/subagents'
@@ -76,18 +79,41 @@ const PRETEND_CLAUDE = `
   })
 `
 
+/** Stands in for Claude's trust prompt. It runs on its own, so it reports a yes by creating a file. */
+const PRETEND_TRUST = `
+  const { stdin, stdout } = process
+  stdin.setRawMode(true)
+  stdout.write('Demo trust prompt\\r\\nTrust this folder?\\r\\n' + process.argv[1] + '\\r\\n\\r\\ny: yes, n: no\\r\\n')
+  stdin.on('data', (key) => {
+    if (String(key) === 'y') require('node:fs').writeFileSync(process.argv[2], '')
+    if ('yn'.includes(String(key))) process.exit()
+  })
+`
+/** Claude refuses to start here for a reason the trust prompt cannot solve. */
+const DEMO_HOME = 'C:\\Users\\demo'
+const SAID_YES = join(tmpdir(), `agent-manager-demo-${process.pid}`)
+let trustsNotes = false
+
+// Electron cannot run in a console itself. npm, which starts the demo, says where Node is.
+const node = process.env.npm_node_execpath ?? 'node.exe'
+
 /** Invented sessions for `npm run demo`, so screenshots and tests never show real work or run Claude. */
 export const demoBackend: Backend = {
   readSessions: async () => ({ ok: true, sessions }),
   attachCommand(id) {
     change(id, { live: true })
-    // Electron cannot run in a console itself. npm, which starts the demo, says where Node is.
-    return { file: process.env.npm_node_execpath ?? 'node.exe', args: ['-e', PRETEND_CLAUDE, id] }
+    return { file: node, args: ['-e', PRETEND_CLAUDE, id] }
   },
+  trustCommand: (cwd) => ({ file: node, args: ['-e', PRETEND_TRUST, cwd, SAID_YES] }),
   async startSession(cwd) {
     // Claude takes a moment too, which leaves time to cancel.
     await wait(300)
-    if (cwd.endsWith('notes')) return { ok: false, detail: 'Workspace not trusted. (Invented problem for the demo.)' }
+    if (existsSync(SAID_YES)) {
+      trustsNotes = true
+      rmSync(SAID_YES)
+    }
+    if (cwd.endsWith('notes') && !trustsNotes) return { ok: false, detail: 'Workspace not trusted.', untrusted: true }
+    if (cwd === DEMO_HOME) return { ok: false, detail: 'Workspace not trusted. The home directory is trusted one session at a time.' }
     const n = sessions.length + 1
     const id = n.toString(16).padStart(8, '0')
     sessions = [...sessions, { ...session(n, '', 'New session', { state: 'blocked' }), id, cwd, startedAt: Date.now() }]

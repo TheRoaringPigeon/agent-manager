@@ -64,18 +64,42 @@ await checkWindow(async ({ app, page, shot }) => {
   const chooser = page.locator('dialog.new-session')
   await page.locator('.board > header').getByRole('button', { name: 'New session' }).click()
   await chooser.getByRole('button', { name: 'notes' }).click()
-  await chooser.getByText('Workspace not trusted').waitFor()
+  await chooser.getByText('Claude does not trust this folder yet').waitFor()
   await shot('new-session')
-  await chooser.getByRole('button', { name: 'recipe-box' }).click()
+
+  // Claude's own question decides. No leaves everything as it was, and yes starts the session.
+  const review = chooser.getByRole('button', { name: 'Review and trust…' })
+  const question = chooser.locator('.xterm-rows').getByText('Trust this folder?')
+  await review.click()
+  await question.waitFor()
+  await shot('trust-prompt')
+  await page.keyboard.press('n')
+  await chooser.getByText('still not trusted').waitFor()
+  assert.equal(await page.locator('.card').count(), 8)
+  await review.click()
+  await question.waitFor()
+  await page.keyboard.press('y')
   await shows('Demo terminal for 00000009')
+  await view.getByRole('button', { name: 'Close' }).click()
+
+  await page.locator('.board > header').getByRole('button', { name: 'New session' }).click()
+  await chooser.getByRole('button', { name: 'recipe-box' }).click()
+  await shows('Demo terminal for 0000000a')
   await view.getByText('Waiting for you').waitFor()
 
   // A folder picked in the Windows dialog, which is replaced here.
   await view.getByRole('button', { name: 'Close' }).click()
-  await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['C:\\dev\\new-folder'] }) })
+  const pick = async (folder) => {
+    await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }) }, folder)
+    await chooser.getByRole('button', { name: 'Choose another folder…' }).click()
+  }
   await page.locator('.board > header').getByRole('button', { name: 'New session' }).click()
-  await chooser.getByRole('button', { name: 'Choose another folder…' }).click()
-  await shows('Demo terminal for 0000000a')
+  // The home folder fails for a reason that trust cannot solve, so Claude's own words are shown.
+  await pick('C:\\Users\\demo')
+  await chooser.getByRole('alert').getByText('The home directory is trusted one session at a time').waitFor()
+  assert.equal(await review.count(), 0)
+  await pick('C:\\dev\\new-folder')
+  await shows('Demo terminal for 0000000b')
   await view.getByRole('button', { name: 'Close' }).click()
 
   // Cancelling while a session starts stops it, and leaves what was opened since alone.
@@ -90,7 +114,7 @@ await checkWindow(async ({ app, page, shot }) => {
   await page.getByRole('button', { name: 'Choose a database' }).click()
   await page.waitForFunction(async () => {
     const { sessions } = await window.agentManager.getSnapshot()
-    return sessions.some((s) => s.id === '0000000b' && !s.live)
+    return sessions.some((s) => s.id === '0000000c' && !s.live)
   })
   await view.getByRole('heading', { name: 'Choose a database' }).waitFor()
   await shows('Demo terminal for 00000002')

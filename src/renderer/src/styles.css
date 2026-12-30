@@ -99,6 +99,10 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .new-session ul { max-height: 45vh; margin: 16px 0; padding: 0; overflow: auto; list-style: none; }
 .new-session li + li { margin-top: 8px; }
 .new-session li button { width: 100%; text-align: left; }
+.untrusted { display: grid; gap: 6px; justify-items: start; margin-top: 16px; padding: 12px; border: 1px solid #ffab6b; border-radius: 8px; }
+.untrusted .path { overflow-wrap: anywhere; }
+.trust[open] { display: flex; flex-direction: column; width: min(900px, calc(100vw - 32px)); height: min(520px, calc(100vh - 32px)); }
+.trust .terminal-box { margin: 12px 0; }
 .actions { display: flex; justify-content: space-between; }
 
 .columns { flex: 1; min-height: 0; display: flex; }

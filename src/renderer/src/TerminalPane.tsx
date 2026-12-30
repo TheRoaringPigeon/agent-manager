@@ -3,6 +3,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
+import type { Result, TerminalSize } from '../../shared/sessions'
 
 /** What Claude Code reads as a new line rather than send. */
 const NEW_LINE = '\x1b\r'
@@ -14,11 +15,20 @@ function openLink(uri: string): void {
   if (confirm(`Open this address in your browser?\n\n${address}`)) window.open(address)
 }
 
-/** A session's live terminal. To reconnect, mount a new one with a different key. */
-export function TerminalPane({ id, onEnd }: { id: string; onEnd: (problem?: string) => void }) {
+/** A live terminal. To reconnect, mount a new one with a different key. */
+export function TerminalPane({ id, open, onEnd }: {
+  id: string
+  /** Called when the pane mounts and its size is known. In development React mounts it twice. */
+  open: (size: TerminalSize) => Promise<Result>
+  onEnd: (problem?: string) => void
+}) {
   const box = useRef<HTMLDivElement>(null)
+  const latestOpen = useRef(open)
   const latestOnEnd = useRef(onEnd)
-  useEffect(() => { latestOnEnd.current = onEnd })
+  useEffect(() => {
+    latestOpen.current = open
+    latestOnEnd.current = onEnd
+  })
 
   useEffect(() => {
     const api = window.agentManager
@@ -73,7 +83,7 @@ export function TerminalPane({ id, onEnd }: { id: string; onEnd: (problem?: stri
     const observer = new ResizeObserver(() => fit.fit())
     observer.observe(box.current!)
 
-    void api.openTerminal(id, { cols: xterm.cols, rows: xterm.rows }).then((result) => { if (!result.ok) end(result.detail) })
+    void latestOpen.current({ cols: xterm.cols, rows: xterm.rows }).then((result) => { if (!result.ok) end(result.detail) })
     xterm.focus()
 
     return () => {

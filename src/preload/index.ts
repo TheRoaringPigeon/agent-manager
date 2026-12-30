@@ -17,6 +17,7 @@ const api: AgentManagerApi = {
   chooseFolder: () => ipcRenderer.invoke(CHANNELS.chooseFolder),
   readSubagent: (sessionId, subagentId, size) => ipcRenderer.invoke(CHANNELS.subagentOutput, sessionId, subagentId, size),
   openTerminal: (id, size) => ipcRenderer.invoke(CHANNELS.terminalOpen, id, size),
+  openTrustPrompt: (cwd, size) => ipcRenderer.invoke(CHANNELS.terminalTrust, cwd, size),
   sendInput: (id, data) => ipcRenderer.send(CHANNELS.terminalInput, id, data),
   resizeTerminal: (id, size) => ipcRenderer.send(CHANNELS.terminalResize, id, size),
   closeTerminal: (id) => ipcRenderer.send(CHANNELS.terminalClose, id),

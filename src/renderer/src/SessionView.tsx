@@ -88,7 +88,10 @@ export function SessionView({ id, session, outOfDate, onClose }: {
             {id === null && <p className="elsewhere">{session
               ? 'This session is open in another terminal, so here you can only watch its subagents.'
               : 'This session has ended in its own terminal.'}</p>}
-            {id !== null && attempt > 0 && <TerminalPane key={attempt} id={id} onEnd={(detail) => { setEnded(true); setProblem(detail) }} />}
+            {id !== null && attempt > 0 && <TerminalPane
+              key={attempt} id={id} open={(size) => window.agentManager.openTerminal(id, size)}
+              onEnd={(detail) => { setEnded(true); setProblem(detail) }}
+            />}
           </div>
           {subagent && session && (
             <SubagentView key={subagent.id} sessionId={session.sessionId} subagent={subagent} onClose={() => setSubagentId(null)} />
