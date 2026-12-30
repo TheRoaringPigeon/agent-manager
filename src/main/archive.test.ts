@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -45,12 +45,29 @@ describe('Archive', () => {
     expect(archivedIn(snapshot)).toEqual(['a'])
   })
 
-  it('starts empty if its file is damaged', async () => {
+  it('starts empty if its file is damaged, and keeps the file', async () => {
     new Archive(file).set('a', true)
     for (const damaged of ['["a"', '{"a":1}']) {
       writeFileSync(file, damaged)
       expect(archivedIn(await new Archive(file).read(reads(session('a'))))).toEqual([])
+      expect(readFileSync(`${file}.damaged`, 'utf8')).toBe(damaged)
     }
+  })
+
+  it('never replaces a list that it could not read', async () => {
+    new Archive(file).set('a', true)
+    // A folder in its place cannot be read as a file, much like one that another program has locked.
+    renameSync(file, `${file}.aside`)
+    mkdirSync(file)
+    const archive = new Archive(file)
+    expect(archivedIn(await archive.read(reads(session('a'), session('b'))))).toEqual([])
+    expect(() => archive.set('b', true)).toThrow('cannot be read right now')
+
+    rmdirSync(file)
+    renameSync(`${file}.aside`, file)
+    expect(archivedIn(await archive.read(reads(session('a'), session('b'))))).toEqual(['a'])
+    archive.set('b', true)
+    expect(archivedIn(await new Archive(file).read(reads(session('a'), session('b'))))).toEqual(['a', 'b'])
   })
 
   it('changes nothing if it cannot save', async () => {

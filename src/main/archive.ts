@@ -7,15 +7,18 @@ import type { Snapshot } from '../shared/sessions'
  * list, and the board leaves them out.
  */
 export class Archive {
-  private ids: Set<string>
+  private ids = new Set<string>()
+  /** False while the saved list exists but cannot be read. Saving then would erase it. */
+  private loaded = false
 
   /** The demo has no file, so it forgets. */
   constructor(private readonly file: string | null) {
-    this.ids = new Set(file ? load(file) : [])
+    this.tryLoad()
   }
 
-  /** Throws if the list cannot be saved, and then nothing has changed. */
+  /** Throws if the list cannot be read or saved, and then nothing has changed. */
   set(sessionId: string, archived: boolean): void {
+    this.load()
     const ids = new Set(this.ids)
     if (archived) ids.add(sessionId)
     else ids.delete(sessionId)
@@ -25,6 +28,8 @@ export class Archive {
 
   /** Reads sessions and marks the archived ones. One that is running again stops being archived, so nothing runs unseen. */
   async read(readSessions: () => Promise<Snapshot>): Promise<Snapshot> {
+    // Until this works, archived sessions show on the board.
+    this.tryLoad()
     // One archived during the read was checked more recently than what the read says.
     const before = this.ids
     const snapshot = await readSessions()
@@ -33,6 +38,21 @@ export class Archive {
       if (live && before.has(sessionId) && this.ids.has(sessionId)) this.forget(sessionId)
     }
     return { ok: true, sessions: snapshot.sessions.map((s) => ({ ...s, archived: this.ids.has(s.sessionId) })) }
+  }
+
+  /** Something else may have the file open for a moment, so this is tried again until it works. */
+  private load(): void {
+    if (this.loaded) return
+    this.ids = new Set(this.file ? readList(this.file) : [])
+    this.loaded = true
+  }
+
+  private tryLoad(): void {
+    try {
+      this.load()
+    } catch {
+      // Tried again at the next read. Until then, archiving says why it cannot.
+    }
   }
 
   private forget(sessionId: string): void {
@@ -54,12 +74,21 @@ export class Archive {
   }
 }
 
-/** A missing or damaged list counts as empty, which only puts sessions back on the board. */
-function load(file: string): string[] {
+/** Throws if there is a list that cannot be read. A missing one is empty. A damaged one is kept under another name. */
+function readList(file: string): string[] {
+  let content: string
   try {
-    const ids: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
-  } catch {
-    return []
+    content = readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []
+    throw new Error('The list of archived sessions cannot be read right now.', { cause: error })
   }
+  try {
+    const ids: unknown = JSON.parse(content)
+    if (Array.isArray(ids)) return ids.filter((id) => typeof id === 'string')
+  } catch {
+    // Not JSON, so damaged too.
+  }
+  renameSync(file, `${file}.damaged`)
+  return []
 }

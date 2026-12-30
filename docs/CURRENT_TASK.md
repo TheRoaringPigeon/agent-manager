@@ -71,7 +71,6 @@
 
 Found by reviews on 2026-12-29 and not fixed yet.
 
-- **The archive list can be lost.** `load` in `src/main/archive.ts` treats every error as an empty list. If `archive.json` exists but cannot be read when the app starts, such as while another program has it locked, the next archive or restore overwrites it. Reproduced with a simulated lock: three archived sessions became only the new one. Fix this before merging: only a missing file should count as empty, and a list that could not be read must not be overwritten.
 - **Double-clicking Restore can restore two sessions.** The row disappears at once, so the second click lands on the next row's button in `src/renderer/src/Archived.tsx`. Confirmed from the code, not yet tried in a window. Disabling every Restore button for about half a second after a click would stop it.
 - **A resumed session can stay archived.** It returns to the board only if a read sees it running. One that is resumed and stopped again while the app is closed is missed. Rare.
 - **Archive can show when Stop should.** If a session is stopped in the app and resumed elsewhere while still open in the app, Archive is refused with "stop it first". Closing and opening it again brings Stop back.
