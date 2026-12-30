@@ -2,6 +2,12 @@
 
 What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
+## What alerts found (Windows 11, Electron 45)
+
+- Windows accepts notifications from the app without an installer or a Start menu shortcut, as long as it calls `setAppUserModelId`. Windows reported them as enabled and kept them in its notification history.
+- Electron's `show` event only means that Windows took the notification, not that it appeared on screen. Clicking a real one while the app was minimized did reach the app and bring its window forward.
+- In the demo, type `ask` in a session's terminal and press Enter. About 3 seconds later that session needs you, which leaves time to minimize the window. The notification can then take 10 seconds more, because a minimized app reads the list less often. This works once per session.
+
 ## What issue #11 found (Claude Code 2.1.358, Windows)
 
 - Only a session with a running process has a `status` and a `pid`. One that was waiting when its process ended stays `state: blocked` without them.

@@ -2,7 +2,7 @@
 
 A Windows desktop app for watching and controlling all your Claude Code sessions from one window.
 
-**Status:** early. The live board works, you can open, start, stop and resume sessions, watch their subagents, and open their folders in your IDE.
+**Status:** early. The live board works, you can open, start, stop and resume sessions, watch their subagents, open their folders in your IDE, and get a notification when one needs you.
 
 ## Run it
 

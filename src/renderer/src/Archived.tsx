@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Session } from '../../shared/sessions'
 import { timeAgo } from '../../shared/time'
 import { useNow } from './Board'
-import { labelFor } from './labels'
+import { labelFor } from '../../shared/labels'
 
 /** Windows counts clicks up to half a second apart as a double click. */
 const RESTORE_DELAY = 600

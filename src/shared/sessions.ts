@@ -60,6 +60,10 @@ export const CHANNELS = {
   ides: 'ides:list',
   ideOpen: 'ides:open',
   subagentOutput: 'subagents:output',
+  alertsGet: 'alerts:get',
+  alertsSet: 'alerts:set',
+  viewing: 'view:changed',
+  viewOpen: 'view:open',
   terminalOpen: 'terminal:open',
   terminalTrust: 'terminal:trust',
   terminalInput: 'terminal:input',
@@ -91,6 +95,13 @@ export interface AgentManagerApi {
   openInIde(ideId: string, cwd: string): Promise<Result>
   /** Reads what a subagent has done. The output is null if its transcript still has the size given. */
   readSubagent(sessionId: string, subagentId: string, size: number): Promise<OutputResult>
+  /** Whether the user wants a notification when a session needs them. */
+  getAlerts(): Promise<boolean>
+  setAlerts(on: boolean): Promise<Result>
+  /** Tells the app what the user can see, so that it does not alert about that: a view key, null for the board, or any other text. */
+  setViewing(key: string | null): void
+  /** Called with a view key when the user clicks a notification. */
+  onOpenView(listener: (key: string) => void): () => void
   /** Opens a session's terminal, closing any other. Resumes the session if it was not running. */
   openTerminal(id: string, size: TerminalSize): Promise<Result>
   /** Opens Claude's own trust prompt for a folder as TRUST_TERMINAL, closing any other. It exits once answered. */

@@ -58,7 +58,10 @@ const OUTPUT: SubagentEntry[] = [
   { kind: 'report', text: 'The list uses loadRecipes in src/list.ts. Printing has its own copy.' }
 ]
 
-/** Stands in for Claude in a real terminal: repeats each line, and closes on "exit". */
+/**
+ * Stands in for Claude in a real terminal: repeats each line, and closes on "exit". After "ask" the session soon needs
+ * the user, to try alerts. It runs on its own, so it reports that by creating a file.
+ */
 const PRETEND_CLAUDE = `
   const { stdin, stdout } = process
   let line = ''
@@ -73,6 +76,7 @@ const PRETEND_CLAUDE = `
         stdout.write(' / ')
       } else if (key === '\\r') {
         if (line === 'exit') process.exit()
+        if (line === 'ask') require('node:fs').writeFileSync(process.argv[2], '')
         stdout.write('\\r\\nYou said: ' + line + '\\r\\n> ')
         line = ''
       } else if (key >= ' ') { line += key; stdout.write(key) }
@@ -93,6 +97,9 @@ const PRETEND_TRUST = `
 `
 /** Claude refuses to start here for a reason the trust prompt cannot solve. */
 const DEMO_HOME = 'C:\\Users\\demo'
+const asked = (id: string) => join(tmpdir(), `agent-manager-demo-${process.pid}-ask-${id}`)
+/** Leaves time to close the session or switch to another program first. */
+const ASK_DELAY = 3_000
 const SAID_YES = join(tmpdir(), `agent-manager-demo-${process.pid}`)
 let trustsNotes = false
 
@@ -101,10 +108,17 @@ const node = process.env.npm_node_execpath ?? 'node.exe'
 
 /** Invented sessions for `npm run demo`, so screenshots and tests never show real work or run Claude. */
 export const demoBackend: Backend = {
-  readSessions: async () => ({ ok: true, sessions }),
+  async readSessions() {
+    for (const { id } of sessions) {
+      if (!id || !existsSync(asked(id))) continue
+      rmSync(asked(id))
+      setTimeout(() => change(id, { state: 'blocked', waitingFor: 'input needed' }), ASK_DELAY)
+    }
+    return { ok: true, sessions }
+  },
   attachCommand(id) {
     change(id, { live: true })
-    return { file: node, args: ['-e', PRETEND_CLAUDE, id] }
+    return { file: node, args: ['-e', PRETEND_CLAUDE, id, asked(id)] }
   },
   trustCommand: (cwd) => ({ file: node, args: ['-e', PRETEND_TRUST, cwd, SAID_YES] }),
   async startSession(cwd) {

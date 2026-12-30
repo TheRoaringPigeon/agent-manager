@@ -1,4 +1,4 @@
-import type { Session, SessionState } from '../../shared/sessions'
+import type { Session, SessionState } from './sessions'
 
 const STATE_LABELS: Record<SessionState, string> = {
   working: 'Working',

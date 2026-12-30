@@ -20,6 +20,8 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Handling and checking requests from the page | `src/main/actions.ts` |
 | Finding IDEs and opening folders in them | `src/main/ides.ts` |
 | Remembering which sessions are archived | `src/main/archive.ts` |
+| When a session causes a notification | `src/main/alerts.ts`, showing it in `src/main/index.ts` |
+| Remembering whether alerts are on | `src/main/settings.ts` |
 | Removing variables that programs we start must not inherit | `src/main/environment.ts` |
 | Running a session's terminal | `src/main/terminal.ts` |
 | What the Claude CLI and the demo both provide | `src/main/backend.ts` |
@@ -27,7 +29,9 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Session states and shared types | `src/shared/sessions.ts` |
 | Board columns | `src/shared/columns.ts` |
 | Grouping by folder | `src/shared/workspaces.ts` |
-| What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`) |
+| Words for what a session is doing | `src/shared/labels.ts` |
+| Naming an open session | `src/shared/viewKey.ts` |
+| What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`) |
 | Content Security Policy | `electron.vite.config.ts` |
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
 | Invented sessions, and stand-in terminal and IDEs, for the demo and window tests | `src/main/demo.ts` |

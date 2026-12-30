@@ -3,8 +3,8 @@ import { columnFor, visibleColumns, type Column } from '../../shared/columns'
 import type { Session } from '../../shared/sessions'
 import { timeAgo } from '../../shared/time'
 import { groupByFolder } from '../../shared/workspaces'
-import { labelFor } from './labels'
-import { viewKey } from './viewKey'
+import { labelFor } from '../../shared/labels'
+import { viewKey } from '../../shared/viewKey'
 
 export function useNow(): number {
   const [now, setNow] = useState(Date.now)
