@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is next.
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phase 2 is done too, and phase 3 is next.
 
 ## Goal
 
@@ -46,8 +46,8 @@ On the user's computer, in `spikes/`. One real background session, in its own co
 
 ## Phase 2: make the app testable this way
 
-- [ ] Read subagents and titles from `CLAUDE_CONFIG_DIR` when it is set. `src/main/subagents.ts` always uses `~/.claude/projects`, so today a test would read the user's real files. This is also a gap for any user who sets that variable.
-- [ ] Give a test copy of the app its own data folder. Otherwise it shares `archive.json`, `settings.json` and the single-instance lock with the real app, so it would quit at once if that is open. Check whether Electron's `--user-data-dir` is enough before adding anything.
+- [x] Read subagents and titles from `CLAUDE_CONFIG_DIR` when it is set. Before, a test would have read the user's real files, and users who set that variable saw no subagents.
+- [x] Give a test copy of the app its own data folder. Otherwise it shares `archive.json`, `settings.json` and the single-instance lock with the real app, so it would quit at once if that is open. Electron's `--user-data-dir=<folder>` is enough, so the app needed no change.
 
 ## Phase 3: the first real CLI tests
 

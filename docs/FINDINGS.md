@@ -23,6 +23,7 @@ The code is in `spikes/fake-api/`.
 - Without approval of the key, `claude -p` still uses it, but a background session says "Not logged in" and waits as `blocked`.
 - With empty settings, background sessions started in auto mode: one command ran without asking, and another was refused because auto mode's safety check was unavailable. Setting `permissions.defaultMode` to `default` brought permission prompts back. Approving one through `claude attach` worked.
 - A session gets the PATH of the command that started it, even when the background service was already running with another PATH. This is how issue #12 happens.
+- Two copies of the app with different `--user-data-dir` folders ran side by side, each with its own lock. A second copy with the same folder quit at once. With `CLAUDE_CONFIG_DIR` set, they listed only that folder's sessions.
 
 ## What alerts found (Windows 11, Electron 45)
 
