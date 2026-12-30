@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron'
-import { CHANNELS, TRUST_TERMINAL, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
+import { CHANNELS, TRUST_TERMINAL, type ArchiveResult, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
 import type { Archive } from './archive'
 import type { Backend } from './backend'
 import type { Ides } from './ides'
@@ -74,14 +74,15 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archi
     return { ok: true }
   }
 
-  ipc.handle(CHANNELS.archive, async (_event, id: unknown): Promise<Result> => {
+  ipc.handle(CHANNELS.archive, async (_event, id: unknown): Promise<ArchiveResult> => {
     if (!isId(id)) return refused('Not a session id.')
     // Asks Claude again, because the board's list can be seconds old.
     const now = await backend.readSessions()
     if (!now.ok) return refused('Your sessions cannot be read right now.')
     const session = now.sessions.find((s) => s.id === id)
     if (!session) return refused('It is no longer listed.')
-    return session.live ? refused('It is still running, so stop it first.') : setArchived(session.sessionId, true)
+    if (session.live) return { ...refused('It is still running, so stop it first.'), running: true }
+    return setArchived(session.sessionId, true)
   })
 
   ipc.handle(CHANNELS.restore, (_event, id: unknown): Result => {

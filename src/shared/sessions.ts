@@ -37,6 +37,11 @@ export type StartResult =
   /** `untrusted` if Claude wants the user to trust the folder first. */
   | { ok: false; detail: string; untrusted?: boolean }
 
+export type ArchiveResult =
+  | { ok: true }
+  /** `running` if that is why it was refused. */
+  | { ok: false; detail: string; running?: boolean }
+
 export interface Ide {
   id: string
   name: string
@@ -86,7 +91,7 @@ export interface AgentManagerApi {
   /** Ends the session but keeps its conversation. Opening its terminal resumes it. */
   stopSession(id: string): Promise<Result>
   /** Takes a session off the board. Refused while it is running. */
-  archiveSession(id: string): Promise<Result>
+  archiveSession(id: string): Promise<ArchiveResult>
   /** Puts an archived session back on the board, without starting it. */
   restoreSession(id: string): Promise<Result>
   /** Asks the user for a folder. Null if they cancel. */

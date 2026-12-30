@@ -35,7 +35,7 @@ The app keeps its own list of archived sessions, in `archive.json` in its data f
 
 How it behaves, as the user decided:
 - A session must be stopped first, in a separate step. Once it is, Archive takes the place of the Stop button. The app also asks Claude again, and refuses to archive a session that is still running.
-- When Stop turns into Archive while the session is open, Archive stays disabled for one second, so that a double click cannot do both. Focus does not move from one to the other.
+- When Stop turns into Archive while the session is open, Archive stays disabled for one second, so that a double click cannot do both. The same goes for Stop when it takes the place of Archive, because the session was resumed, here or somewhere else: a click meant for Archive would otherwise interrupt its work without asking. Focus does not move from one to the other.
 - There is no confirmation. After archiving, the board shows "Archived" with Undo. It stays until it is dismissed or the user does something else, and never expires by itself.
 - An archived session that starts running again, such as from a terminal, returns to the board by itself, so nothing runs unseen.
 
