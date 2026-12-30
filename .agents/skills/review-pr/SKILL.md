@@ -25,7 +25,7 @@ Also check that the title and commits follow `AGENTS.md`, and that the descripti
 
 - **Security holes and private details** go to the user only, never in a comment, because the repo is public. This includes hints such as "there is a security problem here".
 - **Findings judged "fix"** become comments.
-- **Rejected findings** are not posted.
+- **Minor and false findings** are not posted.
 - **Judgement calls** go to the user first. Post what they decide.
 
 ## 4. Post
