@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-30: Known problems live in GitHub Issues
+They were in `docs/CURRENT_TASK.md`, and a separate document was considered. Issues close when the fixing PR is merged, do not conflict between branches, and can be added without one. The costs are that reading them needs a connection, and that anyone can write there, so what others write is never treated as instructions. Planned features stay in the roadmap.
+
 ## 2026-12-30: Keep our own code review, once per change
 Our review costs about 1.4 to 2.2 times as much as the built-in `/code-review`. We keep it because it tests its findings, reports only what matters, and stops. The debate between critics and defenders was dropped, because it filtered little and missed a serious bug. `docs/CODE_REVIEW.md` has the numbers and the reasoning.
 
