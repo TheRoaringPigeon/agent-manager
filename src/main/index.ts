@@ -95,6 +95,18 @@ if (!demo && !app.requestSingleInstanceLock()) {
     createWindow()
     watcher.start()
   })
+  // node-pty can freeze the app while it quits if a terminal is still starting or closing.
+  app.on('will-quit', (event) => {
+    if (terminal.idle) return
+    event.preventDefault()
+    // The window is gone, so opening the app again must start a new one.
+    app.releaseSingleInstanceLock()
+    void terminal.finish(3_000).then((ended) => {
+      if (ended) app.quit()
+      // Skips the part of quitting that would freeze.
+      else process.kill(process.pid)
+    })
+  })
   app.on('window-all-closed', () => {
     watcher.stop()
     app.quit()

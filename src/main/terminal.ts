@@ -18,11 +18,18 @@ interface Internals {
 }
 
 /**
+ * How long after its first output a console may be closed. The first output is only Windows starting the
+ * console. Closing it within about 40 ms of that makes the app freeze when it quits, even much later.
+ */
+const SETTLE_DELAY = 500
+
+/**
  * A program in a terminal. node-pty queues a resize or kill made before the first output, and runs
  * it later where an error cannot be caught. So early ones are held here until its queue is done.
  */
 class Program {
   private ready = false
+  private settled = false
   private size: TerminalSize | null = null
   private killed = false
 
@@ -37,9 +44,12 @@ class Program {
       // node-pty is ready only after its own handler for this data, which runs after ours.
       setImmediate(() => {
         this.ready = true
-        if (this.killed) this.killNow()
-        else if (this.size) this.resizeNow(this.size)
+        if (this.size) this.resizeNow(this.size)
       })
+      setTimeout(() => {
+        this.settled = true
+        if (this.killed) this.killNow()
+      }, SETTLE_DELAY)
     })
     // Frees node-pty's output thread, which it does itself only in kill(). That is not for programs
     // that have already ended.
@@ -58,7 +68,15 @@ class Program {
   kill(): void {
     if (this.killed) return
     this.killed = true
-    if (this.ready) this.killNow()
+    if (this.settled) this.killNow()
+  }
+
+  /**
+   * Ends the program but leaves its console, which only closes with the app. For when the app must quit now.
+   * Windows cannot reuse the id yet, because node-pty holds on to the program until it reports the exit.
+   */
+  abandon(): void {
+    try { process.kill(this.pty.pid) } catch { /* already ended */ }
   }
 
   private get internals() {
@@ -84,6 +102,9 @@ class Program {
 /** The one open terminal. Closing it ends its program. For a session that only detaches, and the session keeps running. */
 export class Terminal {
   private current: Program | null = null
+  /** Includes closed ones until they exit. */
+  private readonly running = new Set<Program>()
+  private onIdle: (() => void) | null = null
 
   constructor(private readonly events: Events) {}
 
@@ -97,14 +118,35 @@ export class Terminal {
     }
     const program = new Program(id, pty)
     this.current = program
+    this.running.add(program)
     // A program that was closed or replaced may still print or exit. That is not reported.
     pty.onData((data) => { if (this.current === program) this.events.data(id, data) })
     pty.onExit(() => {
+      this.running.delete(program)
+      if (this.running.size === 0) this.onIdle?.()
       if (this.current !== program) return
       this.current = null
       this.events.exit(id)
     })
     return { ok: true }
+  }
+
+  /** True if no program is running, so that the app can quit without freezing. */
+  get idle(): boolean {
+    return this.running.size === 0
+  }
+
+  /** Closes the terminal and waits until every program has ended. If that takes too long, ends them by force and gives false. */
+  async finish(timeout: number): Promise<boolean> {
+    this.close()
+    if (this.idle) return true
+    return new Promise((done) => {
+      const timer = setTimeout(() => {
+        for (const program of this.running) program.abandon()
+        done(false)
+      }, timeout)
+      this.onIdle = () => { clearTimeout(timer); done(true) }
+    })
   }
 
   /** Input and sizes for a terminal that has closed are dropped. */
