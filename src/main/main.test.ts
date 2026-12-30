@@ -129,6 +129,7 @@ describe('claudeBackend', () => {
       ok: true,
       sessions: [{ sessionId: 'with', subagents: [subagent] }, { sessionId: 'without', subagents: [] }]
     })
+    expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['agents', '--json', '--all'], expect.anything())
   })
 
   it('attaches to a session by id', () => {
