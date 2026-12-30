@@ -54,6 +54,13 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
   }, [watching])
 
   useEffect(() => {
+    // Only if nothing has focus, as after pressing Stop, and no subagent's output is being read.
+    // Someone still typing as the terminal ends must not press the button.
+    const free = document.activeElement === document.body || document.activeElement instanceof HTMLDialogElement
+    if (ended && !watching && free) main.current!.querySelector<HTMLElement>('.primary')?.focus()
+  }, [ended, watching])
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'w') {
         event.preventDefault()
@@ -132,8 +139,7 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
           {id !== null && ended && (
             <footer>
               <span>{live ? 'The terminal closed.' : 'This session is not running. Its conversation is kept.'}</span>
-              {/* Does not take focus from a subagent's output that is being read. */}
-              <button className="primary" autoFocus={!watching} disabled={archiving} onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>
+              <button className="primary" disabled={archiving} onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>
             </footer>
           )}
         </div>

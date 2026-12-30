@@ -51,6 +51,8 @@ export function TerminalPane({ id, open, onEnd }: {
     fit.fit()
 
     xterm.attachCustomKeyEventHandler((event) => {
+      // Once the terminal has ended, Tab moves on to Reconnect or Resume. Shift+Tab stays, as it would lead to Stop.
+      if (event.key === 'Tab' && !event.shiftKey && xterm.options.disableStdin) return false
       if (event.key === 'Enter' && event.shiftKey) {
         event.preventDefault()
         if (event.type === 'keydown') xterm.input(NEW_LINE)

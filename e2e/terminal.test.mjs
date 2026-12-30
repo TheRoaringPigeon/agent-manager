@@ -32,6 +32,25 @@ await checkWindow(async ({ app, page, shot }) => {
   await view.getByRole('button', { name: 'Reconnect' }).click()
   await shows('Demo terminal for 00000002')
 
+  // Typing on as the terminal ends does not press Reconnect, or Stop after Shift+Tab. Tab reaches Reconnect.
+  const reconnect = view.getByRole('button', { name: 'Reconnect' })
+  await page.keyboard.type('exit')
+  await page.keyboard.press('Enter')
+  await reconnect.waitFor()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('more words')
+  await page.keyboard.press('Enter')
+  // Long enough for a new terminal to have opened.
+  await page.waitForTimeout(1_000)
+  assert.ok(await view.getByRole('button', { name: 'Stop session' }).isVisible(), 'the session is still running')
+  assert.ok(await reconnect.isVisible(), 'the terminal stays closed')
+  await page.keyboard.press('Tab')
+  assert.ok(await reconnect.evaluate((e) => e === document.activeElement), 'Tab reaches Reconnect')
+  await page.keyboard.press('Enter')
+  await shows('Demo terminal for 00000002')
+  assert.equal(await view.locator('.xterm-rows').getByText('more words').count(), 0, 'nothing typed meanwhile is sent')
+
   await page.keyboard.press('Control+Shift+W')
   await view.waitFor({ state: 'detached' })
   assert.equal(await page.evaluate(() => document.querySelectorAll('.card').length), 8, 'the board is still there')
