@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-30: CI runs on the user's own computer
+This replaces the decision below, made earlier the same day. GitHub gave this repo no runner at all: jobs waited up to 29 minutes and never started, even a one-line Linux job, while GitHub reported no problems. The cause is unknown.
+
+The risk of a self-hosted runner on a public repo is that a stranger's pull request runs code on the computer. So only collaborators can open pull requests, workflows by any outside contributor need approval, and the workflow starts on pushes only, never on pull requests. The runner is started by hand when it is needed. What remains: anyone invited to the repo, or anyone who gets into the user's GitHub account, could run code there. There is also no clean machine, and checks wait while the runner is off.
+
 ## 2026-12-30: CI runs on GitHub's own Windows runners
 They are free for public repos and start clean each time. A self-hosted runner was considered, perhaps with Docker, and rejected: on a public repo, a stranger's pull request could run code on the user's computer, and Linux containers cannot run the window tests. The costs are that they may be slower than the user's computer, and that failures there can be harder to look into. The plan is in `docs/REAL_CLI_TESTS.md`.
 

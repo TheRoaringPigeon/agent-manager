@@ -62,6 +62,18 @@ They are tracked in GitHub Issues, not in the docs. Planned features stay in `do
 
 Run `npm run typecheck`, `npm test` and `npm run test:window` before calling work done. Take screenshots from the demo (`npm run demo`), never from real sessions.
 
+## Checks on GitHub
+
+`.github/workflows/checks.yml` runs the checks for every push, on the user's own computer. The runner is in `C:\agent-manager-runner`. Jobs wait until the user starts `run.cmd` there, and closing its window stops it. `docs/DECISIONS.md` explains why.
+
+The repo is public, so these protect the user's computer. Never change one without asking:
+
+- Only collaborators can open pull requests, and workflows by outside contributors need approval. Both are repo settings on GitHub.
+- No workflow starts on `pull_request`, `pull_request_target`, issues or comments.
+- Workflows have read-only access and no secrets, and actions are pinned to a commit.
+
+The logs are public too. They show the computer's name.
+
 ## Code reviews
 
 When the user asks for a code review, follow `.agents/skills/debate-review/SKILL.md`. A finder looks for problems, a skeptic tests them, and only what matters is fixed and reported. Review a change once, just before opening its pull request. `docs/CODE_REVIEW.md` explains why, and what it costs. For a pull request, follow `.agents/skills/review-pr/SKILL.md` instead, which runs this review and posts the result.
