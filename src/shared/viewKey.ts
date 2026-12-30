@@ -1,4 +1,4 @@
-import type { Session } from '../../shared/sessions'
+import type { Session } from './sessions'
 
 const WATCH = 'watch:'
 

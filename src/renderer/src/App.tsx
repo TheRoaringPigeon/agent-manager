@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { groupByFolder } from '../../shared/workspaces'
 import type { Session, Snapshot } from '../../shared/sessions'
+import { AlertSwitch } from './AlertSwitch'
 import { Archived } from './Archived'
 import { Board, plural } from './Board'
 import { NewSession } from './NewSession'
 import { SessionView } from './SessionView'
-import { terminalId, viewKey } from './viewKey'
+import { terminalId, viewKey } from '../../shared/viewKey'
 
 type Failure = Extract<Snapshot, { ok: false }>
 
@@ -59,6 +60,10 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
   const [notice, setNotice] = useState<{ key: string; problem?: string } | null>(null)
   const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setNotice(null); setOpenKey(key) }, [])
   const close = useCallback(() => { sessionStorage.removeItem(OPEN); setOpenKey(null) }, [])
+  // Null means that the user can see the board. "covered" is no session's key.
+  const viewing = openKey ?? (choosing || tab !== 'board' ? 'covered' : null)
+  useEffect(() => window.agentManager.setViewing(viewing), [viewing])
+  useEffect(() => window.agentManager.onOpenView(open), [open])
   const session = sessions.find((s) => viewKey(s) === openKey)
   const newButton = <button className="primary" onClick={() => { setNotice(null); setChoosing(true) }}>New session</button>
 
@@ -89,6 +94,7 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
               </button>
             </nav>
             {tab === 'board' && <span>{plural(onBoard.length, 'session')} · {plural(groupByFolder(onBoard).length, 'folder')}</span>}
+            <AlertSwitch />
             {newButton}
           </header>
           {/* Always present, because screen readers announce changes inside it. */}

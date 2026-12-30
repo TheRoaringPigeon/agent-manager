@@ -14,10 +14,16 @@ export function NewSession({ sessions, onStarted, onClose }: {
   /** A folder Claude does not trust yet, and whether its trust prompt is open. */
   const [untrusted, setUntrusted] = useState<{ cwd: string; asking: boolean }>()
   const cancelled = useRef(false)
+  /** Also true if something else closed the dialog, such as clicking a notification. */
+  const gone = useRef(false)
   useEffect(() => {
-    cancelled.current = false
-    return () => { cancelled.current = true }
+    gone.current = false
+    return () => { gone.current = true }
   }, [])
+  const cancel = () => {
+    cancelled.current = true
+    onClose()
+  }
 
   const start = async (cwd: string | null, asked = false) => {
     if (!cwd) return
@@ -30,6 +36,8 @@ export function NewSession({ sessions, onStarted, onClose }: {
       if (result.ok) void window.agentManager.stopSession(result.id)
       return
     }
+    // The user is looking at something else by now. The new session is on the board.
+    if (gone.current) return
     setStarting(false)
     if (result.ok) onStarted(result.id)
     else if (!result.untrusted) setProblem(result.detail)
@@ -43,7 +51,7 @@ export function NewSession({ sessions, onStarted, onClose }: {
     const { cwd } = untrusted
     return (
       // The key gives this step its own dialog, so that focus starts in the terminal.
-      <Modal key="trust" className="new-session trust" label="Trust this folder?" onClose={onClose}>
+      <Modal key="trust" className="new-session trust" label="Trust this folder?" onClose={cancel}>
         <h2>Trust this folder?</h2>
         <p>This is Claude's own question. Answer it below, and the session starts if you say yes.</p>
         <TerminalPane
@@ -54,13 +62,13 @@ export function NewSession({ sessions, onStarted, onClose }: {
             setProblem(detail)
           }}
         />
-        <div className="actions"><span /><button onClick={onClose}>Cancel</button></div>
+        <div className="actions"><span /><button onClick={cancel}>Cancel</button></div>
       </Modal>
     )
   }
 
   return (
-    <Modal className="new-session" label="New session" onClose={onClose}>
+    <Modal className="new-session" label="New session" onClose={cancel}>
       <h2>New session</h2>
       <p>{starting ? 'Starting…' : 'Which folder should Claude work in?'}</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
@@ -85,7 +93,7 @@ export function NewSession({ sessions, onStarted, onClose }: {
       </ul>
       <div className="actions">
         <button disabled={starting} onClick={() => void window.agentManager.chooseFolder().then(start)}>Choose another folder…</button>
-        <button onClick={onClose}>Cancel</button>
+        <button onClick={cancel}>Cancel</button>
       </div>
     </Modal>
   )

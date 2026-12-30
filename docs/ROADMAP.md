@@ -31,7 +31,7 @@ If this phase fails, revisit the stack before building more.
 
 ## 6. Polish
 - [x] Review and trust a new folder when starting a session in it
-- [ ] Alerts when a session needs you
+- [x] Alerts when a session needs you
 - [ ] New badge on unopened results
 - [x] Archive: once a session is stopped, a button takes it off the board, and an Archived tab lists it with search and Restore. See "Archive is a tab" in `docs/DECISIONS.md`
 - [x] Open a session's project folder in my IDE, with a choice of which IDE (VS Code first)

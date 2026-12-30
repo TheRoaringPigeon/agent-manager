@@ -77,7 +77,11 @@ button:hover:not(:disabled), select:hover { border-color: var(--muted); }
 button:disabled { opacity: 0.6; cursor: default; }
 button:focus-visible, select:focus-visible { outline: 2px solid #6cc4ee; outline-offset: 2px; }
 .primary { border-color: transparent; background: #83d6a1; color: #14201a; font-weight: 600; }
-.board > header .primary { margin-left: auto; }
+.board > header .alerts { margin-left: auto; white-space: nowrap; cursor: pointer; }
+.alerts input { margin: 0 4px 0 0; accent-color: #83d6a1; vertical-align: -1px; }
+.board > header .problem { color: var(--failed); }
+/* Hides the gap but not the element, so that screen readers keep watching it. */
+.board > header .problem:empty { margin-right: -12px; }
 
 /* The name is the button, and its hit area covers the whole card. */
 .card h2 button { padding: 0; border: 0; background: none; text-align: left; font-weight: 600; }

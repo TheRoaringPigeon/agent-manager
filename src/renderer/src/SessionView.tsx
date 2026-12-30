@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { columnFor } from '../../shared/columns'
 import type { Session } from '../../shared/sessions'
-import { labelFor } from './labels'
+import { labelFor } from '../../shared/labels'
 import { Modal } from './Modal'
 import { OpenInIde } from './OpenInIde'
 import { SubagentList, SubagentView } from './Subagents'

@@ -3,6 +3,7 @@ import { CHANNELS, TRUST_TERMINAL, type OutputResult, type Result, type StartRes
 import type { Archive } from './archive'
 import type { Backend } from './backend'
 import type { Ides } from './ides'
+import type { Settings } from './settings'
 import type { Terminal } from './terminal'
 import type { SessionWatcher } from './watcher'
 
@@ -10,9 +11,12 @@ interface Parts {
   backend: Backend
   archive: Pick<Archive, 'set'>
   ides: Ides
+  settings: Pick<Settings, 'alerts' | 'setAlerts'>
   watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'refresh' | 'setArchived'>
   terminal: Pick<Terminal, 'open' | 'end' | 'write' | 'resize' | 'close'>
   chooseFolder: () => Promise<string | null>
+  /** Called with what the page shows. See setViewing. */
+  onViewing: (key: string | null) => void
 }
 
 /** Only short ids, because the CLI would also accept names and options. */
@@ -30,7 +34,7 @@ function isSize(value: unknown): value is TerminalSize {
 const refused = (detail: string) => ({ ok: false, detail }) as const
 
 /** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
-export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, watcher, terminal, chooseFolder }: Parts): void {
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, settings, watcher, terminal, chooseFolder, onViewing }: Parts): void {
   const chosen = new Set<string>()
   const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
     && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
@@ -94,6 +98,22 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archi
     const ide = ides.list().find((i) => i.id === id)
     if (!ide) return refused('It is not installed any more.')
     return isKnownFolder(cwd) ? ides.open(ide.id, cwd) : refused('This folder is no longer listed.')
+  })
+
+  ipc.handle(CHANNELS.alertsGet, () => settings.alerts)
+
+  ipc.handle(CHANNELS.alertsSet, (_event, on: unknown): Result => {
+    if (typeof on !== 'boolean') return refused('Not on or off.')
+    try {
+      settings.setAlerts(on)
+      return { ok: true }
+    } catch (error) {
+      return refused(error instanceof Error ? error.message : String(error))
+    }
+  })
+
+  ipc.on(CHANNELS.viewing, (_event, key: unknown) => {
+    if (key === null || typeof key === 'string') onViewing(key)
   })
 
   ipc.handle(CHANNELS.subagentOutput, async (_event, sessionId: unknown, id: unknown, size: unknown): Promise<OutputResult> => {

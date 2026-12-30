@@ -26,6 +26,8 @@ const ides = { list: () => [{ id: 'vscode', name: 'VS Code' }], open: vi.fn(asyn
 const terminal = { open: vi.fn(() => ({ ok: true as const })), end: vi.fn(), write: vi.fn(), resize: vi.fn(), close: vi.fn() }
 const refresh = vi.fn()
 const archive = { set: vi.fn() }
+const settings = { alerts: true, setAlerts: vi.fn() }
+const onViewing = vi.fn()
 const watcher = { latest: failed as Snapshot, sessions: [listed], refresh, setArchived: vi.fn() }
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
 
@@ -35,7 +37,7 @@ beforeEach(() => {
   watcher.latest = failed
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, archive, ides, terminal, watcher, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, archive, ides, settings, terminal, watcher, onViewing, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
@@ -47,6 +49,24 @@ describe('actions', () => {
     expect(await call(CHANNELS.start, 'C:\\dev\\chosen')).toEqual({ ok: true, id: '0000000b' })
     expect(await call(CHANNELS.start, listed.cwd)).toMatchObject({ ok: true })
     expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('checks and saves the choice about alerts', () => {
+    expect(call(CHANNELS.alertsGet)).toBe(true)
+    expect(call(CHANNELS.alertsSet, 'no')).toMatchObject({ ok: false })
+    expect(settings.setAlerts).not.toHaveBeenCalled()
+    expect(call(CHANNELS.alertsSet, false)).toEqual({ ok: true })
+    expect(settings.setAlerts).toHaveBeenCalledWith(false)
+    settings.setAlerts.mockImplementationOnce(() => { throw new Error('disk full') })
+    expect(call(CHANNELS.alertsSet, true)).toEqual({ ok: false, detail: 'disk full' })
+  })
+
+  it('passes on which session is open', () => {
+    call(CHANNELS.viewing, 5)
+    expect(onViewing).not.toHaveBeenCalled()
+    call(CHANNELS.viewing, '0000000a')
+    call(CHANNELS.viewing, null)
+    expect(onViewing.mock.calls).toEqual([['0000000a'], [null]])
   })
 
   it('asks about trust only for listed or chosen folders', () => {

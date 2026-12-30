@@ -1,13 +1,18 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
-import { CHANNELS } from '../shared/sessions'
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, shell } from 'electron'
+import { labelFor } from '../shared/labels'
+import { CHANNELS, type Session } from '../shared/sessions'
+import { viewKey } from '../shared/viewKey'
+import { groupByFolder } from '../shared/workspaces'
 import { claudeBackend } from './claude'
 import { demoBackend, demoIdes } from './demo'
 import { addActions } from './actions'
+import { Alerts } from './alerts'
 import { Archive } from './archive'
 import { removeLauncherVariables } from './environment'
 import { installedIdes } from './ides'
+import { Settings } from './settings'
 import { Terminal } from './terminal'
 import { SessionWatcher } from './watcher'
 
@@ -17,6 +22,8 @@ removeLauncherVariables(process.env)
 const demo = process.argv.includes('--demo')
 // So that trying the demo, or testing with it, does not change what the real app remembers.
 if (demo) app.setPath('userData', join(app.getPath('temp'), 'agent-manager-demo'))
+// Windows needs this for notifications, and shows it as their sender. It cannot contain spaces.
+app.setAppUserModelId(demo ? 'agent-manager.demo' : 'agent-manager')
 // The demo reads from memory, so it can be quick, which keeps the window tests short.
 const VISIBLE_DELAY = demo ? 300 : 3_000
 const HIDDEN_DELAY = 10_000
@@ -26,12 +33,43 @@ const page = join(__dirname, '../renderer/index.html')
 const pageUrl = devUrl ?? pathToFileURL(page).href
 
 let win: BrowserWindow | null = null
+/** What the page shows: the open session's view key, null for the board, or other text for anything else. */
+let viewing: string | null = null
 
 const backend = demo ? demoBackend : claudeBackend
 const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive.json'))
+const settings = new Settings(demo ? null : join(app.getPath('userData'), 'settings.json'))
+const alerts = new Alerts()
+/** The latest one for each session. Clicks on one that is no longer referenced would be lost. */
+const notifications = new Map<string, Notification>()
+
+function alertAbout(session: Session): void {
+  const key = viewKey(session)
+  // The user can already see it.
+  if (!win || (win.isFocused() && (viewing === null || viewing === key))) return
+  const folder = groupByFolder([session])[0]!.name
+  const notification = new Notification({ title: session.name, body: `${labelFor(session)}\n${folder}` })
+  notification.on('click', () => {
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+    win.webContents.send(CHANNELS.viewOpen, key)
+  })
+  notifications.set(session.sessionId, notification)
+  notification.show()
+  if (!win.isFocused()) win.flashFrame(true)
+}
+
 const watcher = new SessionWatcher(
   () => archive.read(backend.readSessions),
-  (snapshot) => win?.webContents.send(CHANNELS.changed, snapshot),
+  (snapshot) => {
+    win?.webContents.send(CHANNELS.changed, snapshot)
+    if (!snapshot.ok) return
+    // Asked even when alerts are off, so that turning them on brings up nothing old.
+    const news = alerts.next(snapshot.sessions)
+    if (settings.alerts) news.forEach(alertAbout)
+  },
   () => (win?.isVisible() && !win.isMinimized() ? VISIBLE_DELAY : HIDDEN_DELAY)
 )
 
@@ -65,6 +103,7 @@ function createWindow(): void {
   win.on('page-title-updated', (event) => event.preventDefault())
   // While minimized the next read may be a long wait away.
   win.on('restore', () => watcher.refresh())
+  win.on('focus', () => win?.flashFrame(false))
   // A reloaded page opens its terminal again, which redraws it.
   win.webContents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) terminal.close()
@@ -98,7 +137,7 @@ if (!demo && !app.requestSingleInstanceLock()) {
     if (win?.isMinimized()) win.restore()
     win?.focus()
   })
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, watcher, terminal, chooseFolder })
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing: (key) => { viewing = key } })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()
