@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { Session, Snapshot } from '../../shared/sessions'
 import { Board } from './Board'
+import { NewSession } from './NewSession'
+import { SessionView } from './SessionView'
 
 type Failure = Extract<Snapshot, { ok: false }>
 
@@ -36,17 +38,31 @@ export function App() {
   return (
     <div className="app">
       <div role="alert">{sessions && failure && <Warning {...explain(failure)} />}</div>
-      {sessions ? <Sessions sessions={sessions} />
+      {sessions ? <Sessions sessions={sessions} outOfDate={failure !== null} />
         : failure ? <Message {...explain(failure)} />
         : <Message title="Looking for sessions…" />}
     </div>
   )
 }
 
-function Sessions({ sessions }: { sessions: Session[] }) {
-  return sessions.length > 0
-    ? <Board sessions={sessions} />
-    : <Message title="No Claude sessions yet" body="Start one in a terminal with claude, and it will appear here." />
+const OPEN = 'open-session'
+
+function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boolean }) {
+  // Remembered, so that reloading the page opens the same terminal again.
+  const [openId, setOpenId] = useState(() => sessionStorage.getItem(OPEN))
+  const [choosing, setChoosing] = useState(false)
+  const open = useCallback((id: string) => { sessionStorage.setItem(OPEN, id); setChoosing(false); setOpenId(id) }, [])
+  const close = useCallback(() => { sessionStorage.removeItem(OPEN); setOpenId(null) }, [])
+  const startNew = () => setChoosing(true)
+  return (
+    <>
+      {sessions.length > 0
+        ? <Board sessions={sessions} onOpen={open} onNew={startNew} />
+        : <Message title="No Claude sessions yet" action={<button className="primary" onClick={startNew}>New session</button>} />}
+      {choosing && <NewSession sessions={sessions} onStarted={open} onClose={() => setChoosing(false)} />}
+      {openId && <SessionView key={openId} id={openId} session={sessions.find((s) => s.id === openId)} outOfDate={outOfDate} onClose={close} />}
+    </>
+  )
 }
 
 interface MessageText {
@@ -76,12 +92,13 @@ function Warning({ title, body, detail }: MessageText) {
   )
 }
 
-function Message({ title, body, detail }: MessageText) {
+function Message({ title, body, detail, action }: MessageText & { action?: ReactNode }) {
   return (
     <main className="message">
       <h1>{title}</h1>
       {body && <p>{body}</p>}
       {detail && <pre>{detail}</pre>}
+      {action}
     </main>
   )
 }

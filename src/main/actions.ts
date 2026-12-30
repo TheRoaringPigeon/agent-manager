@@ -1,0 +1,70 @@
+import type { IpcMain } from 'electron'
+import { CHANNELS, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
+import type { Backend } from './backend'
+import type { Terminal } from './terminal'
+import type { SessionWatcher } from './watcher'
+
+interface Parts {
+  backend: Backend
+  watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'refresh'>
+  terminal: Pick<Terminal, 'open' | 'end' | 'write' | 'resize' | 'close'>
+  chooseFolder: () => Promise<string | null>
+}
+
+/** Only short ids, because the CLI would also accept names and options. */
+const isId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}$/.test(value)
+
+const isCount = (value: unknown) => Number.isInteger(value) && Number(value) > 0 && Number(value) <= 1000
+
+function isSize(value: unknown): value is TerminalSize {
+  return typeof value === 'object' && value !== null && 'cols' in value && 'rows' in value
+    && isCount(value.cols) && isCount(value.rows)
+}
+
+const refused = (detail: string) => ({ ok: false, detail }) as const
+
+/** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, watcher, terminal, chooseFolder }: Parts): void {
+  const chosen = new Set<string>()
+  const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
+    && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
+
+  ipc.handle(CHANNELS.get, () => watcher.latest)
+
+  ipc.handle(CHANNELS.chooseFolder, async () => {
+    const folder = await chooseFolder()
+    if (folder) chosen.add(folder)
+    return folder
+  })
+
+  ipc.handle(CHANNELS.start, async (_event, cwd: unknown): Promise<StartResult> => {
+    if (!isKnownFolder(cwd)) return refused('Choose the folder again.')
+    const result = await backend.startSession(cwd)
+    watcher.refresh()
+    return result
+  })
+
+  ipc.handle(CHANNELS.stop, async (_event, id: unknown): Promise<Result> => {
+    if (!isId(id)) return refused('Not a session id.')
+    const result = await backend.stopSession(id)
+    if (result.ok) terminal.end(id)
+    watcher.refresh()
+    return result
+  })
+
+  ipc.handle(CHANNELS.terminalOpen, (_event, id: unknown, size: unknown): Result => {
+    if (!isId(id) || !isSize(size)) return refused('Not a session id or terminal size.')
+    const command = backend.attachCommand(id)
+    return 'error' in command ? refused(command.error) : terminal.open(id, command, size)
+  })
+
+  ipc.on(CHANNELS.terminalInput, (_event, id: unknown, data: unknown) => {
+    if (isId(id) && typeof data === 'string') terminal.write(id, data)
+  })
+  ipc.on(CHANNELS.terminalResize, (_event, id: unknown, size: unknown) => {
+    if (isId(id) && isSize(size)) terminal.resize(id, size)
+  })
+  ipc.on(CHANNELS.terminalClose, (_event, id: unknown) => {
+    if (isId(id)) terminal.close(id)
+  })
+}

@@ -1,0 +1,25 @@
+// Opens the built app with invented sessions, runs the checks, and fails on any page error.
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import electronPath from 'electron'
+import { _electron } from 'playwright-core'
+
+const shots = process.env.SCREENSHOTS
+
+export async function checkWindow(run) {
+  const env = { ...process.env, npm_node_execpath: process.execPath }
+  const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--demo'], env })
+  try {
+    const page = await app.firstWindow()
+    page.setDefaultTimeout(10_000)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+    await page.waitForSelector('.card')
+    const shot = async (name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }) }
+    await run({ app, page, shot })
+    assert.deepEqual(errors, [])
+  } finally {
+    await app.close()
+  }
+}

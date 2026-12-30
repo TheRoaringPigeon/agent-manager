@@ -8,24 +8,27 @@ Read `docs/CURRENT_TASK.md` first, then `docs/ROADMAP.md`. Check `docs/DECISIONS
 
 ## Where things are
 
-Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its output into sessions, `watcher.ts` repeats that on a timer, `index.ts` sends changes through the preload script, and React draws the board.
+Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its output into sessions, `watcher.ts` repeats that on a timer, `index.ts` sends changes through the preload script, and React draws the board. The page asks for things through `actions.ts`, which checks every request.
 
 | To change | Look in |
 |---|---|
-| Finding and running `claude.exe` | `src/main/claude.ts` |
+| Finding and running `claude.exe`: list, attach, start, stop | `src/main/claude.ts` |
 | Reading Claude's output | `src/main/parse.ts` |
 | How often sessions refresh | `src/main/watcher.ts`, delays in `src/main/index.ts` |
-| The window, its security settings, IPC handlers | `src/main/index.ts` |
+| The window and its security settings | `src/main/index.ts` |
+| Handling and checking requests from the page | `src/main/actions.ts` |
+| Running a session's terminal | `src/main/terminal.ts` |
+| What the Claude CLI and the demo both provide | `src/main/backend.ts` |
 | What the page may ask the app to do | `AgentManagerApi` in `src/shared/sessions.ts`, wired up in `src/preload/index.ts` |
 | Session states and shared types | `src/shared/sessions.ts` |
 | Board columns | `src/shared/columns.ts` |
 | Grouping by folder | `src/shared/workspaces.ts` |
-| What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board) |
+| What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `NewSession.tsx`) |
 | Content Security Policy | `electron.vite.config.ts` |
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
-| Invented sessions for the demo and window test | `src/main/demo.ts` |
+| Invented sessions and stand-in terminal for the demo and window tests | `src/main/demo.ts` |
 
-Unit tests sit beside the code as `*.test.ts`. The window test is `e2e/board.mjs`, and its expected counts depend on `demo.ts`.
+Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. To save screenshots, set `SCREENSHOTS` to a folder.
 
 `spikes/` holds throwaway experiments. Learn from them, but do not build on them.
 

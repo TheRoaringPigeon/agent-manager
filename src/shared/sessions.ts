@@ -9,6 +9,8 @@ export interface Session {
   name: string
   cwd: string
   state: SessionState
+  /** False once its process has ended, whatever its state. The conversation is kept and can be resumed. */
+  live: boolean
   /** Why a blocked session is waiting, in Claude's words. */
   waitingFor: string | null
   /** When the session started, in epoch milliseconds. */
@@ -20,11 +22,47 @@ export type Snapshot =
   | { ok: true; sessions: Session[] }
   | { ok: false; error: 'claude-not-found' | 'claude-shim-only' | 'list-failed'; detail: string }
 
+export type Result = { ok: true } | { ok: false; detail: string }
+export type StartResult = { ok: true; id: string } | { ok: false; detail: string }
+
+export interface TerminalSize {
+  cols: number
+  rows: number
+}
+
 /** Channel names shared by the main process and the preload script. */
-export const CHANNELS = { get: 'sessions:get', changed: 'sessions:changed' } as const
+export const CHANNELS = {
+  get: 'sessions:get',
+  changed: 'sessions:changed',
+  start: 'sessions:start',
+  stop: 'sessions:stop',
+  chooseFolder: 'folders:choose',
+  terminalOpen: 'terminal:open',
+  terminalInput: 'terminal:input',
+  terminalResize: 'terminal:resize',
+  terminalClose: 'terminal:close',
+  terminalData: 'terminal:data',
+  terminalExit: 'terminal:exit'
+} as const
 
 /** Everything the page can ask the app to do. */
 export interface AgentManagerApi {
+  /** The Windows build number, which decides how its terminals behave. */
+  windowsBuild: number
   getSnapshot(): Promise<Snapshot | null>
   onSnapshot(listener: (snapshot: Snapshot) => void): () => void
+  /** Starts an idle background session. The folder must be one on the board or from chooseFolder. */
+  startSession(cwd: string): Promise<StartResult>
+  /** Ends the session but keeps its conversation. Opening its terminal resumes it. */
+  stopSession(id: string): Promise<Result>
+  /** Asks the user for a folder. Null if they cancel. */
+  chooseFolder(): Promise<string | null>
+  /** Opens a session's terminal, closing any other. Resumes the session if it was not running. */
+  openTerminal(id: string, size: TerminalSize): Promise<Result>
+  sendInput(id: string, data: string): void
+  resizeTerminal(id: string, size: TerminalSize): void
+  /** Closes the terminal only. The session keeps running. */
+  closeTerminal(id: string): void
+  onTerminalData(listener: (id: string, data: string) => void): () => void
+  onTerminalExit(listener: (id: string) => void): () => void
 }

@@ -1,19 +1,8 @@
-// Opens the built app with invented sessions and checks the real window.
-// Usage: npm run test:window [-- <folder for screenshots>]
+// Checks the board, live updates, failed reads and links in the real window.
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
-import electronPath from 'electron'
-import { _electron } from 'playwright-core'
+import { checkWindow } from './launch.mjs'
 
-const shots = process.argv[2]
-const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--demo'] })
-try {
-  const page = await app.firstWindow()
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.waitForSelector('.card')
-
+await checkWindow(async ({ app, page, shot }) => {
   const counts = () => page.$$eval('thead [data-column]', (cells) =>
     Object.fromEntries(cells.map((c) => [c.dataset.column, Number(c.querySelector('.count').textContent)])))
   const demoCounts = { running: 2, 'needs-you': 2, done: 3, other: 1 }
@@ -52,6 +41,16 @@ try {
   assert.deepEqual(await counts(), demoCounts)
   await page.$eval('.scroll', (e) => { e.scrollTop = 0 })
 
+  // A long name is cut to two lines, and the whole card still opens the session.
+  await send({ ok: true, sessions: demo.sessions.map((s) => (s.id === '00000001' ? { ...s, name: 'A very long name '.repeat(20) } : s)) })
+  const card = page.locator('.card', { hasText: 'A very long name' })
+  const heading = await card.locator('h2').evaluate((e) => ({ height: e.offsetHeight, line: parseFloat(getComputedStyle(e).lineHeight) }))
+  assert.equal(Math.round(heading.height / heading.line), 2, 'the name takes two lines')
+  const { width, height } = await card.boundingBox()
+  await card.click({ position: { x: width - 20, y: height - 10 } })
+  await page.locator('dialog.session').getByRole('button', { name: 'Close' }).click()
+  await send(demo)
+
   // This comes after the checks above, because Playwright keeps waiting for the navigation the app blocks.
   // Links go to the default browser, never into the app. The opener is replaced so no browser starts.
   await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => { globalThis.opened.push(u) } })
@@ -67,10 +66,6 @@ try {
   for (const [name, width, height] of [['wide', 1200, 760], ['narrow', 720, 600]]) {
     await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [width, height])
     await page.waitForTimeout(300)
-    if (shots) await page.screenshot({ path: join(shots, `board-${name}.png`) })
+    await shot(`board-${name}`)
   }
-  assert.deepEqual(errors, [])
-  console.log('window checks passed')
-} finally {
-  await app.close()
-}
+})

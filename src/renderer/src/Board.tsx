@@ -1,27 +1,9 @@
 import { useEffect, useState } from 'react'
 import { columnFor, visibleColumns, type Column } from '../../shared/columns'
-import type { Session, SessionState } from '../../shared/sessions'
+import type { Session } from '../../shared/sessions'
 import { timeAgo } from '../../shared/time'
 import { groupByFolder } from '../../shared/workspaces'
-
-const STATE_LABELS: Record<SessionState, string> = {
-  working: 'Working',
-  blocked: 'Waiting for you',
-  done: 'Finished',
-  failed: 'Failed',
-  stopped: 'Stopped',
-  unknown: 'Unknown status'
-}
-
-const WAITING_LABELS = new Map([
-  ['input needed', 'Asked you a question'],
-  ['permission prompt', 'Needs your permission']
-])
-
-function labelFor({ state, waitingFor }: Session): string {
-  if (state === 'blocked' && waitingFor) return WAITING_LABELS.get(waitingFor) ?? waitingFor
-  return STATE_LABELS[state]
-}
+import { labelFor } from './labels'
 
 function useNow(): number {
   const [now, setNow] = useState(Date.now)
@@ -34,7 +16,7 @@ function useNow(): number {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export function Board({ sessions }: { sessions: Session[] }) {
+export function Board({ sessions, onOpen, onNew }: { sessions: Session[]; onOpen: (id: string) => void; onNew: () => void }) {
   const now = useNow()
   const columns = visibleColumns(sessions.map((s) => s.state))
   const workspaces = groupByFolder(sessions)
@@ -45,6 +27,7 @@ export function Board({ sessions }: { sessions: Session[] }) {
       <header>
         <h1>Agents</h1>
         <span>{plural(sessions.length, 'session')} · {plural(workspaces.length, 'folder')}</span>
+        <button className="primary" onClick={onNew}>New session</button>
       </header>
       <div className="scroll">
         <table>
@@ -68,7 +51,7 @@ export function Board({ sessions }: { sessions: Session[] }) {
                 {columns.map((column) => (
                   <td key={column.id} className={`tone-${column.tone}`} data-column={column.id}>
                     {inColumn(workspace.sessions, column).map((session) => (
-                      <Card key={session.sessionId} session={session} now={now} />
+                      <Card key={session.sessionId} session={session} now={now} onOpen={onOpen} />
                     ))}
                   </td>
                 ))}
@@ -81,15 +64,16 @@ export function Board({ sessions }: { sessions: Session[] }) {
   )
 }
 
-function Card({ session, now }: { session: Session; now: number }) {
+function Card({ session, now, onOpen }: { session: Session; now: number; onOpen: (id: string) => void }) {
+  const { id, name } = session
   return (
     <article className={`card state-${session.state}`} title={session.name}>
-      <h2>{session.name}</h2>
+      <h2>{id ? <button onClick={() => onOpen(id)}>{name}</button> : name}</h2>
       <p>
         <span className="label">{labelFor(session)}</span>
         {session.startedAt !== null && <span>started {timeAgo(session.startedAt, now)}</span>}
       </p>
-      {session.id === null && <p className="note">Open in another terminal</p>}
+      {id === null && <p className="note">Open in another terminal</p>}
     </article>
   )
 }

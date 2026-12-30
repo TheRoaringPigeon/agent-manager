@@ -3,8 +3,9 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
-import type { Snapshot } from '../shared/sessions'
-import { parseSessions } from './parse'
+import type { Backend, Command } from './backend'
+import type { Result, Snapshot, StartResult } from '../shared/sessions'
+import { parseSessions, parseStartedId } from './parse'
 
 const run = promisify(execFile)
 const TIMEOUT = 15_000
@@ -32,18 +33,56 @@ export function failureDetail(error: unknown): string {
   return error.message
 }
 
-export async function readSessions(): Promise<Snapshot> {
+async function runClaude(path: string, args: string[], cwd = homedir()): Promise<string> {
+  const running = run(path, args, { cwd, timeout: TIMEOUT, maxBuffer: 16 * 1024 * 1024, windowsHide: true })
+  running.child.stdin?.end()
+  return (await running).stdout
+}
+
+async function readSessions(): Promise<Snapshot> {
   const claude = findClaude()
   if ('error' in claude) return { ok: false, ...claude }
   try {
-    const { stdout } = await run(claude.path, ['agents', '--json', '--all'], {
-      cwd: homedir(),
-      timeout: TIMEOUT,
-      maxBuffer: 16 * 1024 * 1024,
-      windowsHide: true
-    })
-    return { ok: true, sessions: parseSessions(stdout) }
+    return { ok: true, sessions: parseSessions(await runClaude(claude.path, ['agents', '--json', '--all'])) }
   } catch (error) {
     return { ok: false, error: 'list-failed', detail: failureDetail(error) }
   }
 }
+
+const NOT_FOUND = 'claude.exe was not found.'
+
+function attachCommand(id: string): Command | { error: string } {
+  const claude = findClaude()
+  return 'error' in claude ? { error: NOT_FOUND } : { file: claude.path, args: ['attach', id] }
+}
+
+async function startSession(cwd: string): Promise<StartResult> {
+  const claude = findClaude()
+  if ('error' in claude) return { ok: false, detail: NOT_FOUND }
+  try {
+    const output = await runClaude(claude.path, ['--bg'], cwd)
+    const id = parseStartedId(output)
+    return id ? { ok: true, id } : { ok: false, detail: output.trim() || 'Claude did not say which session it started.' }
+  } catch (error) {
+    return { ok: false, detail: cliMessage(error) }
+  }
+}
+
+async function stopSession(id: string): Promise<Result> {
+  const claude = findClaude()
+  if ('error' in claude) return { ok: false, detail: NOT_FOUND }
+  try {
+    await runClaude(claude.path, ['stop', id])
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, detail: cliMessage(error) }
+  }
+}
+
+/** Claude explains itself on stderr, such as when a folder is not trusted yet. */
+function cliMessage(error: unknown): string {
+  const stderr = error instanceof Error && 'stderr' in error ? String(error.stderr).trim() : ''
+  return stderr || failureDetail(error)
+}
+
+export const claudeBackend: Backend = { readSessions, attachCommand, startSession, stopSession }

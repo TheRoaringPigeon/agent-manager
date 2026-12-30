@@ -19,6 +19,19 @@ function stateOf(raw: Record<string, unknown>): SessionState {
   return STATUSES.get(text(raw.status) ?? '') ?? 'unknown'
 }
 
+/** Finds the new session's id in what `claude --bg` prints. */
+export function parseStartedId(output: string): string | null {
+  return /\bclaude attach ([0-9a-f]{8})\b/.exec(output)?.[1] ?? null
+}
+
+const ENDED: readonly SessionState[] = ['done', 'failed', 'stopped']
+
+/**
+ * A finished session that is then stopped still says `done`, but loses its status. One that is
+ * just starting has no status yet either, so a missing status counts only once work has ended.
+ */
+const isLive = (raw: Record<string, unknown>) => text(raw.status) !== null || !ENDED.includes(stateOf(raw))
+
 /** Reads the output of `claude agents --json --all`. Throws if it is not a JSON list. */
 export function parseSessions(output: string): Session[] {
   const list: unknown = JSON.parse(output)
@@ -35,6 +48,7 @@ export function parseSessions(output: string): Session[] {
       id: text(raw.id),
       name: text(raw.name) ?? 'Untitled session',
       state: stateOf(raw),
+      live: isLive(raw),
       waitingFor: text(raw.waitingFor),
       startedAt: typeof raw.startedAt === 'number' ? raw.startedAt : null
     }]

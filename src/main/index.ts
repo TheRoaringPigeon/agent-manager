@@ -1,26 +1,41 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import { CHANNELS } from '../shared/sessions'
-import { readSessions } from './claude'
-import { readDemoSessions } from './demo'
+import { claudeBackend } from './claude'
+import { demoBackend } from './demo'
+import { addActions } from './actions'
+import { Terminal } from './terminal'
 import { SessionWatcher } from './watcher'
 
-const VISIBLE_DELAY = 3_000
+const demo = process.argv.includes('--demo')
+// The demo reads from memory, so it can be quick, which keeps the window tests short.
+const VISIBLE_DELAY = demo ? 300 : 3_000
 const HIDDEN_DELAY = 10_000
 
-const demo = process.argv.includes('--demo')
 const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 const page = join(__dirname, '../renderer/index.html')
 const pageUrl = devUrl ?? pathToFileURL(page).href
 
 let win: BrowserWindow | null = null
 
+const backend = demo ? demoBackend : claudeBackend
 const watcher = new SessionWatcher(
-  demo ? readDemoSessions : readSessions,
+  backend.readSessions,
   (snapshot) => win?.webContents.send(CHANNELS.changed, snapshot),
   () => (win?.isVisible() && !win.isMinimized() ? VISIBLE_DELAY : HIDDEN_DELAY)
 )
+
+const terminal = new Terminal({
+  data: (id, data) => win?.webContents.send(CHANNELS.terminalData, id, data),
+  exit: (id) => win?.webContents.send(CHANNELS.terminalExit, id)
+})
+
+async function chooseFolder(): Promise<string | null> {
+  if (!win) return null
+  const { filePaths } = await dialog.showOpenDialog(win, { title: 'Folder for the new session', properties: ['openDirectory'] })
+  return filePaths[0] ?? null
+}
 
 function createWindow(): void {
   win = new BrowserWindow({
@@ -41,7 +56,14 @@ function createWindow(): void {
   win.on('page-title-updated', (event) => event.preventDefault())
   // While minimized the next read may be a long wait away.
   win.on('restore', () => watcher.refresh())
-  win.on('closed', () => { win = null })
+  // A reloaded page opens its terminal again, which redraws it.
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) terminal.close()
+  })
+  win.on('closed', () => {
+    win = null
+    terminal.close()
+  })
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(page)
 }
@@ -67,11 +89,23 @@ if (!demo && !app.requestSingleInstanceLock()) {
     if (win?.isMinimized()) win.restore()
     win?.focus()
   })
-  ipcMain.handle(CHANNELS.get, () => watcher.latest)
+  addActions(ipcMain, { backend, watcher, terminal, chooseFolder })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()
     watcher.start()
+  })
+  // node-pty can freeze the app while it quits if a terminal is still starting or closing.
+  app.on('will-quit', (event) => {
+    if (terminal.idle) return
+    event.preventDefault()
+    // The window is gone, so opening the app again must start a new one.
+    app.releaseSingleInstanceLock()
+    void terminal.finish(3_000).then((ended) => {
+      if (ended) app.quit()
+      // Skips the part of quitting that would freeze.
+      else process.kill(process.pid)
+    })
   })
   app.on('window-all-closed', () => {
     watcher.stop()

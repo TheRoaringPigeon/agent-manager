@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CHANNELS, type Session, type Snapshot } from '../shared/sessions'
+import { addActions } from './actions'
+import { parseStartedId } from './parse'
+
+type Handler = (event: unknown, ...args: unknown[]) => unknown
+
+const listed: Session = {
+  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, waitingFor: null, startedAt: null
+}
+// The latest read failed, but folders from the last good one still count.
+const failed: Snapshot = { ok: false, error: 'list-failed', detail: 'x' }
+const size = { cols: 80, rows: 24 }
+
+let handlers: Map<string, Handler>
+const backend = {
+  readSessions: vi.fn(),
+  attachCommand: vi.fn((id: string) => ({ file: 'claude.exe', args: ['attach', id] })),
+  startSession: vi.fn(async () => ({ ok: true as const, id: '0000000b' })),
+  stopSession: vi.fn(async () => ({ ok: true as const }))
+}
+const terminal = { open: vi.fn(() => ({ ok: true as const })), end: vi.fn(), write: vi.fn(), resize: vi.fn(), close: vi.fn() }
+const refresh = vi.fn()
+const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  handlers = new Map()
+  const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
+  addActions({ handle: add, on: add }, {
+    backend, terminal, watcher: { latest: failed, sessions: [listed], refresh }, chooseFolder: async () => 'C:\\dev\\chosen'
+  })
+})
+
+describe('actions', () => {
+  it('starts sessions only in listed or chosen folders', async () => {
+    expect(await call(CHANNELS.start, 'C:\\dev\\chosen')).toMatchObject({ ok: false })
+    expect(backend.startSession).not.toHaveBeenCalled()
+    await call(CHANNELS.chooseFolder)
+    expect(await call(CHANNELS.start, 'C:\\dev\\chosen')).toEqual({ ok: true, id: '0000000b' })
+    expect(await call(CHANNELS.start, listed.cwd)).toMatchObject({ ok: true })
+    expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['--help', 'my session', '0000000A', '0000000a ', '', null, ['0000000a']])('refuses %j as an id', async (id) => {
+    expect(await call(CHANNELS.stop, id)).toMatchObject({ ok: false })
+    expect(call(CHANNELS.terminalOpen, id, size)).toMatchObject({ ok: false })
+    call(CHANNELS.terminalInput, id, 'x')
+    call(CHANNELS.terminalResize, id, size)
+    call(CHANNELS.terminalClose, id)
+    for (const action of [backend.stopSession, terminal.open, terminal.write, terminal.resize, terminal.close]) {
+      expect(action).not.toHaveBeenCalled()
+    }
+  })
+
+  it.each([null, {}, { cols: 0, rows: 24 }, { cols: 80.5, rows: 24 }, { cols: 80, rows: 1e9 }])('refuses %j as a size', (bad) => {
+    expect(call(CHANNELS.terminalOpen, '0000000a', bad)).toMatchObject({ ok: false })
+    call(CHANNELS.terminalResize, '0000000a', bad)
+    expect(terminal.open).not.toHaveBeenCalled()
+    expect(terminal.resize).not.toHaveBeenCalled()
+  })
+
+  it('keeps the terminal open when stopping fails', async () => {
+    backend.stopSession.mockResolvedValueOnce({ ok: false, detail: 'x' } as never)
+    expect(await call(CHANNELS.stop, '0000000a')).toEqual({ ok: false, detail: 'x' })
+    expect(terminal.end).not.toHaveBeenCalled()
+  })
+
+  it('opens and stops a session', async () => {
+    expect(call(CHANNELS.terminalOpen, '0000000a', size)).toEqual({ ok: true })
+    expect(terminal.open).toHaveBeenCalledWith('0000000a', { file: 'claude.exe', args: ['attach', '0000000a'] }, size)
+    expect(await call(CHANNELS.stop, '0000000a')).toEqual({ ok: true })
+    expect(terminal.end).toHaveBeenCalledWith('0000000a')
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+})
+
+it('finds the id of a started session', () => {
+  const output = 'backgrounded · a1b2c3d4 (idle — send a prompt to start)\n  claude agents             list sessions\n  claude attach a1b2c3d4    open in this terminal\n'
+  expect(parseStartedId(output)).toBe('a1b2c3d4')
+  expect(parseStartedId('Something else')).toBeNull()
+})
