@@ -29,14 +29,20 @@ export function parseStartedId(output: string): string | null {
 
 const ENDED: readonly SessionState[] = ['done', 'failed', 'stopped']
 
+/** Far longer than a session takes to report a status, which was about 2 seconds when tried. */
+const STARTING = 60_000
+
+const startOf = (raw: Record<string, unknown>) => (typeof raw.startedAt === 'number' ? raw.startedAt : null)
+
 /**
- * A finished session that is then stopped still says `done`, but loses its status. One that is
- * just starting has no status yet either, so a missing status counts only once work has ended.
+ * Only a session with a process has a status. One that is just starting has none yet, and looks the same as one that
+ * was waiting when its process ended, such as after a restart or an hour unused. Only its age tells them apart.
  */
-const isLive = (raw: Record<string, unknown>) => text(raw.status) !== null || !ENDED.includes(stateOf(raw))
+const isLive = (raw: Record<string, unknown>, now: number) =>
+  text(raw.status) !== null || (!ENDED.includes(stateOf(raw)) && now - (startOf(raw) ?? 0) < STARTING)
 
 /** Reads the output of `claude agents --json --all`, which leaves out subagents. Throws if it is not a JSON list. */
-export function parseSessions(output: string): Session[] {
+export function parseSessions(output: string, now = Date.now()): Session[] {
   const list: unknown = JSON.parse(output)
   if (!Array.isArray(list)) throw new Error('Expected a list of sessions')
   return list.flatMap((item: unknown): Session[] => {
@@ -51,10 +57,10 @@ export function parseSessions(output: string): Session[] {
       id: text(raw.id),
       name: text(raw.name) ?? UNTITLED,
       state: stateOf(raw),
-      live: isLive(raw),
+      live: isLive(raw, now),
       archived: false,
       waitingFor: text(raw.waitingFor),
-      startedAt: typeof raw.startedAt === 'number' ? raw.startedAt : null,
+      startedAt: startOf(raw),
       subagents: []
     }]
   })

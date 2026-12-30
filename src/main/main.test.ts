@@ -57,12 +57,18 @@ describe('parseSessions', () => {
   })
 
   it('tells a session whose process ended from one that is just starting', () => {
-    const live = (raw: object) => parseSessions(JSON.stringify([{ ...base, ...raw }]))[0]?.live
+    const now = 1_700_000_000_000
+    const live = (raw: object, age = 3_600_000) => parseSessions(JSON.stringify([{ ...base, startedAt: now - age, ...raw }]), now)[0]?.live
     expect(live({ state: 'done', status: 'idle' })).toBe(true)
     expect(live({ state: 'done' })).toBe(false)
     expect(live({ state: 'stopped' })).toBe(false)
-    expect(live({ state: 'working' })).toBe(true)
-    expect(live({ state: 'blocked' })).toBe(true)
+    for (const state of ['working', 'blocked']) {
+      expect(live({ state, status: 'idle' })).toBe(true)
+      expect(live({ state }, 2_000)).toBe(true)
+      expect(live({ state })).toBe(false)
+      expect(live({ state, startedAt: undefined })).toBe(false)
+    }
+    expect(live({ state: 'stopped' }, 2_000)).toBe(false)
   })
 
   it('keeps sessions with a new or missing state', () => {
