@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { TRUST_TERMINAL, type Session, type StartResult } from '../../shared/sessions'
 import { groupByFolder } from '../../shared/workspaces'
-import { Modal } from './Modal'
+import { Modal, nothingHasFocus } from './Modal'
 import { TerminalPane } from './TerminalPane'
 
 /** Why a start failed, and the folder, because the user may have moved on. */
@@ -27,6 +27,11 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
     gone.current = false
     return () => { gone.current = true }
   }, [])
+  /** What had focus before a start, which disables most buttons. */
+  const pressed = useRef<Element>(null)
+  useEffect(() => {
+    if (!starting && nothingHasFocus() && pressed.current instanceof HTMLElement) pressed.current.focus()
+  }, [starting])
   const cancel = () => {
     cancelled.current = true
     onClose()
@@ -34,6 +39,7 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
 
   const start = async (cwd: string | null, asked = false) => {
     if (!cwd) return
+    pressed.current = document.activeElement
     setUntrusted(undefined)
     setStarting(true)
     setProblem(undefined)

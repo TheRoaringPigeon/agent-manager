@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { columnFor } from '../../shared/columns'
 import type { Session } from '../../shared/sessions'
 import { labelFor, modelName } from '../../shared/labels'
-import { Modal } from './Modal'
+import { Modal, nothingHasFocus } from './Modal'
 import { OpenInIde } from './OpenInIde'
 import { SubagentList, SubagentView } from './Subagents'
 import { TerminalPane } from './TerminalPane'
@@ -51,6 +51,8 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
     setSettled(false)
   }
   const [archiving, setArchiving] = useState(false)
+  /** Stop or Archive, whichever is shown. */
+  const stopOrArchive = useRef<HTMLButtonElement>(null)
   const [subagentId, setSubagentId] = useState<string | null>(null)
   const subagents = session?.subagents ?? []
   const subagent = subagents.find((s) => s.id === subagentId)
@@ -96,10 +98,16 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
   useEffect(() => {
     // Only if nothing has focus, as after pressing Stop, and no subagent's output is being read.
     // Someone still typing as the terminal ends must not press the button.
-    const free = document.activeElement === document.body || document.activeElement instanceof HTMLDialogElement
-    if (ended && !watching && free) main.current!.querySelector<HTMLElement>('.primary')?.focus()
+    if (ended && !watching && nothingHasFocus()) main.current!.querySelector<HTMLElement>('.primary')?.focus()
     // Also when `live` or `gone` changes, because the button may change or come back after the terminal has ended.
   }, [ended, live, gone, watching])
+
+  const busy = stopping || archiving
+  useEffect(() => {
+    // The button loses focus while it is disabled, so it gets it back if that failed. If it worked or the session runs
+    // after all, the other button is there instead, still disabled, and cannot take focus.
+    if (!busy && nothingHasFocus()) stopOrArchive.current?.focus()
+  }, [busy])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -173,8 +181,8 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
         {/* The keys make these separate buttons, so focus does not pass from one to the other. While its terminal is open
             the session is either ending or resuming, and Archive only holds the place. */}
         {id !== null && !gone && (live
-          ? <button key="stop" className="stop" onClick={() => void stop()} disabled={!settled || stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>
-          : <button key="archive" className="stop" onClick={() => void archive()} disabled={!settled || !ended || archiving}>Archive</button>)}
+          ? <button key="stop" ref={stopOrArchive} className="stop" onClick={() => void stop()} disabled={!settled || stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>
+          : <button key="archive" ref={stopOrArchive} className="stop" onClick={() => void archive()} disabled={!settled || !ended || archiving}>Archive</button>)}
         <button onClick={onClose} title="Close (Ctrl+Shift+W). The session keeps running.">Close</button>
       </header>
       {/* Always present and equally tall, so that the terminal keeps its size when the session is no longer listed. */}

@@ -43,15 +43,45 @@ await checkWindow(async ({ app, page, shot }) => {
   await view.getByRole('button', { name: 'Open in Cursor' }).waitFor()
   await view.getByRole('button', { name: 'Close' }).click()
 
-  // Opening an IDE leaves the session's own problem alone, whether it works or not.
+  // A failed stop gives focus back to its button, also when it fails again for the same reason.
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('sessions:stop')
-    ipcMain.handle('sessions:stop', () => ({ ok: false, detail: 'Test reason' }))
+    ipcMain.handle('sessions:stop', () => new Promise((resolve) => {
+      globalThis.failStop = () => resolve({ ok: false, detail: 'Test reason' })
+    }))
   })
-  await openSession()
-  await view.getByRole('button', { name: 'Stop session' }).click()
+  const stop = view.getByRole('button', { name: 'Stop session' })
   const stopProblem = view.getByRole('alert').getByText('Could not stop the session. Test reason')
-  await stopProblem.waitFor()
+  /** Presses Stop by key, and waits until the app has been asked and the button has lost focus. */
+  const pressStop = async () => {
+    await app.evaluate(() => { globalThis.failStop = undefined })
+    await stop.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('.stop').disabled && !document.activeElement.matches('button'))
+    for (let i = 0; i < 50 && !(await app.evaluate(() => !!globalThis.failStop)); i++) await page.waitForTimeout(100)
+  }
+  const failStop = async () => {
+    await app.evaluate(() => globalThis.failStop())
+    await stop.waitFor()
+    await stopProblem.waitFor()
+  }
+  await openSession()
+  await view.getByText('Demo terminal for').waitFor()
+  for (let i = 0; i < 2; i++) {
+    await pressStop()
+    await failStop()
+    await page.waitForFunction(() => document.activeElement.textContent === 'Stop session')
+  }
+
+  // Someone who went to the terminal meanwhile stays there.
+  await pressStop()
+  await view.locator('.terminal-box').click()
+  await failStop()
+  // Longer than the page needs to move focus.
+  await page.waitForTimeout(300)
+  assert.ok(await page.evaluate(() => document.activeElement.matches('.xterm-helper-textarea')), 'focus stays in the terminal')
+
+  // Opening an IDE leaves the session's own problem alone, whether it works or not.
   await view.getByRole('button', { name: 'Open in Cursor' }).click()
   const ideProblem = view.getByRole('alert').getByText('Could not open Cursor.')
   await ideProblem.waitFor()
