@@ -44,7 +44,10 @@ Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs`
 
 ## Keep the docs current
 
-- `docs/CURRENT_TASK.md`: update when a task starts, finishes or gets blocked. Git ignores it, so it exists only on the user's computer. Create it if it is missing, and keep nothing there that others need.
+- `docs/CURRENT_TASK.md`: the user clears the conversation at any time, and the next one continues from this file alone. So update it before ending any turn that changed something or settled something: code written, checks run, a review, a commit, a push, a PR opened or merged, a decision by the user, or a task started, finished or blocked. Do not wait to be asked. Questions that changed nothing need no update.
+  - **Now** says the task, the branch, what is done, what is uncommitted, unpushed or in an open PR, what waits for the user, and the exact next step. Point to the task's own plan if it has one, and update that too.
+  - Replace what is outdated instead of adding to it, and remove finished work once nothing about it is left to do.
+  - Git ignores it, so it exists only on the user's computer. Create it if it is missing, and keep nothing there that others need.
 - `docs/MANUAL_TESTS.md`: what the user still has to try by hand. Add short steps and the expected result for anything a change leaves untested. Only the user's word ticks an item. Git ignores it too, so create it if it is missing.
 - `docs/FINDINGS.md`: add what trying something showed that the code does not.
 - `docs/ROADMAP.md` and `docs/REAL_CLI_TESTS.md`: tick items only once they are verified working.
