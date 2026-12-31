@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { TRUST_TERMINAL, type Session } from '../../shared/sessions'
+import { TRUST_TERMINAL, type Session, type StartResult } from '../../shared/sessions'
 import { groupByFolder } from '../../shared/workspaces'
 import { Modal } from './Modal'
 import { TerminalPane } from './TerminalPane'
 
-export function NewSession({ sessions, onStarted, onClose }: {
+/** Why a start failed, and the folder, because the user may have moved on. */
+export type FailedStart = Extract<StartResult, { ok: false }> & { cwd: string }
+
+export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClose }: {
   sessions: Session[]
   onStarted: (id: string) => void
+  /** A start in this folder worked, also if something else closed the dialog meanwhile. */
+  onWorked: (cwd: string) => void
+  /** A start failed after something else closed the dialog, so the reason has to be shown elsewhere. */
+  onFailedLater: (failed: FailedStart) => void
   onClose: () => void
 }) {
   const [starting, setStarting] = useState(false)
@@ -36,8 +43,12 @@ export function NewSession({ sessions, onStarted, onClose }: {
       if (result.ok) void window.agentManager.stopSession(result.id)
       return
     }
-    // The user is looking at something else by now. The new session is on the board.
-    if (gone.current) return
+    if (result.ok) onWorked(cwd)
+    if (gone.current) {
+      // The user is looking at something else by now. A new session is on the board, but a failure would go unseen.
+      if (!result.ok) onFailedLater({ ...result, cwd })
+      return
+    }
     setStarting(false)
     if (result.ok) onStarted(result.id)
     else if (!result.untrusted) setProblem(result.detail)
