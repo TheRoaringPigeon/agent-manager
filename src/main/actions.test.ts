@@ -21,6 +21,7 @@ const backend = {
   startSession: vi.fn(async () => ({ ok: true as const, id: '0000000b' })),
   stopSession: vi.fn(async () => ({ ok: true as const })),
   lastActive: vi.fn(async () => null),
+  lastReply: vi.fn(async () => null),
   readSubagentOutput: vi.fn(async () => null)
 }
 const ides = { list: () => [{ id: 'vscode', name: 'VS Code' }], open: vi.fn(async () => ({ ok: true as const })) }

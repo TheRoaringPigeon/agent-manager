@@ -147,6 +147,7 @@ export const demoBackend: Backend = {
     return { ok: true, id }
   },
   lastActive: async () => null,
+  lastReply: async () => null,
   async readSubagentOutput(_sessionId, subagentId, size) {
     // The working one does another step every second.
     const seconds = subagentId === 'a2' ? Math.floor((Date.now() - startedAt) / 1000) : 0
