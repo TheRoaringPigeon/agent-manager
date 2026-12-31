@@ -15,8 +15,8 @@ vi.mock('node:child_process', () => ({
   })
 }))
 
-const { readDetails, readSubagents, readTitle } = vi.hoisted(() => ({ readDetails: vi.fn(), readSubagents: vi.fn(), readTitle: vi.fn() }))
-vi.mock('./subagents', () => ({ readDetails, readSubagents, readTitle, readSubagentOutput: vi.fn(), lastActive: vi.fn(), lastReply: vi.fn() }))
+const { lastActive, readDetails, readSubagents, readTitle, wasInterrupted } = vi.hoisted(() => ({ lastActive: vi.fn(), readDetails: vi.fn(), readSubagents: vi.fn(), readTitle: vi.fn(), wasInterrupted: vi.fn() }))
+vi.mock('./subagents', () => ({ lastActive, readDetails, readSubagents, readTitle, wasInterrupted, readSubagentOutput: vi.fn(), lastReply: vi.fn() }))
 
 const base = { sessionId: 's', cwd: 'C:\\dev\\app', name: 'n' }
 const stateOf = (raw: object) => parseSessions(JSON.stringify([{ ...base, ...raw }]))[0]?.state
@@ -45,14 +45,14 @@ describe('parseSessions', () => {
       status: 'waiting', state: 'blocked', waitingFor: 'permission prompt'
     }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: 'abc12345', state: 'blocked', live: true, archived: false, isNew: false, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, branch: null, model: null, subagents: []
+      ...base, id: 'abc12345', state: 'blocked', idle: false, live: true, archived: false, isNew: false, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, branch: null, model: null, hasConversation: true, subagents: []
     }])
   })
 
   it('reads a terminal session, which has no id', () => {
     const raw = { ...base, kind: 'interactive', startedAt: 1_700_000_000_000, status: 'busy' }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: null, state: 'working', live: true, archived: false, isNew: false, waitingFor: null, startedAt: 1_700_000_000_000, branch: null, model: null, subagents: []
+      ...base, id: null, state: 'working', idle: false, live: true, archived: false, isNew: false, waitingFor: null, startedAt: 1_700_000_000_000, branch: null, model: null, hasConversation: true, subagents: []
     }])
   })
 
@@ -92,6 +92,19 @@ describe('parseSessions', () => {
       expect(live({ state, startedAt: undefined })).toBe(false)
     }
     expect(live({ state: 'stopped' }, 2_000)).toBe(false)
+  })
+
+  it('waits for the status of a terminal that is just starting', () => {
+    const now = 1_700_000_000_000
+    const shown = (...raw: object[]) => parseSessions(JSON.stringify(raw), now).map((s) => [s.id, s.state])
+    const background = { ...base, id: 'abc12345', state: 'done', startedAt: now - 3_600_000 }
+    const terminal = (age: number, rest = {}) => ({ ...base, kind: 'interactive', startedAt: now - age, ...rest })
+    expect(shown(background, terminal(500))).toEqual([['abc12345', 'done']])
+    expect(shown(terminal(500))).toEqual([])
+    // If Claude ever renames the status, sessions must not vanish for good.
+    expect(shown(terminal(60_000))).toEqual([[null, 'unknown']])
+    expect(shown(terminal(500, { startedAt: undefined }))).toEqual([[null, 'unknown']])
+    expect(shown(background, terminal(500, { status: 'something-new' }))).toEqual([[null, 'unknown']])
   })
 
   it('keeps sessions with a new or missing state', () => {
@@ -163,6 +176,35 @@ describe('claudeBackend', () => {
       ]
     })
     expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['agents', '--json', '--all'], expect.anything())
+  })
+
+  it('says whether Claude still has the conversation', async () => {
+    readSubagents.mockResolvedValue([])
+    lastActive.mockImplementation(async (sessionId) => (sessionId === 'kept' ? 1_700_000_000_000 : null))
+    execFile.mockResolvedValue({ stdout: JSON.stringify([{ ...base, sessionId: 'kept' }, { ...base, sessionId: 'deleted' }]) })
+    expect(await claudeBackend.readSessions()).toMatchObject({ sessions: [{ hasConversation: true }, { hasConversation: false }] })
+  })
+
+  it('shows an interrupted session as stopped, although Claude lists it as working', async () => {
+    readSubagents.mockResolvedValue([])
+    wasInterrupted.mockImplementation(async (sessionId) => sessionId.startsWith('interrupted'))
+    const listed = async (sessionId: string, raw: object) => {
+      execFile.mockResolvedValue({ stdout: JSON.stringify([{ ...base, id: 'a1b2c3d4', sessionId, ...raw }]) })
+      const result = await claudeBackend.readSessions()
+      return result.ok && result.sessions[0]
+    }
+    const idle = { state: 'working', status: 'idle' }
+    // It still has a process, so it can be stopped and not archived.
+    expect(await listed('interrupted', idle)).toMatchObject({ state: 'stopped', live: true })
+    expect(await listed('interrupted', idle)).not.toHaveProperty('idle')
+    // Its process is starting or has ended.
+    expect(await listed('interrupted', { state: 'working' })).toMatchObject({ state: 'stopped', live: false })
+    // This one waits for a wakeup that it scheduled.
+    expect(await listed('waiting', idle)).toMatchObject({ state: 'working' })
+    // The next message is not in the transcript yet.
+    expect(await listed('interrupted', { state: 'working', status: 'busy' })).toMatchObject({ state: 'working' })
+    expect(await listed('interrupted', { state: 'working', status: 'something-new' })).toMatchObject({ state: 'working' })
+    for (const state of ['done', 'failed', 'blocked']) expect(await listed('interrupted', { state, status: 'idle' })).toMatchObject({ state })
   })
 
   it('looks for a title only when Claude has not named the session', async () => {

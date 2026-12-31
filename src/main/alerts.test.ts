@@ -5,7 +5,7 @@ import { Alerts, Notices } from './alerts'
 const session = (rest: Partial<Session> = {}): Session => ({
   sessionId: 'a', id: '0000000a', name: 'n', cwd: 'C:\\dev', state: 'working', live: true, archived: false,
   isNew: false,
-  waitingFor: null, startedAt: null, branch: null, model: null, subagents: [], ...rest
+  waitingFor: null, startedAt: null, branch: null, model: null, hasConversation: true, subagents: [], ...rest
 })
 const asks = session({ state: 'blocked', waitingFor: 'input needed' })
 const wantsPermission = session({ state: 'blocked', waitingFor: 'permission prompt' })

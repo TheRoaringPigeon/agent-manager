@@ -4,9 +4,9 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Backend, Command } from './backend'
-import type { Result, Session, Snapshot, StartResult } from '../shared/sessions'
-import { parseSessions, parseStartedId, UNTITLED } from './parse'
-import { lastActive, lastReply, readDetails, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import type { Result, Session, SessionState, Snapshot, StartResult } from '../shared/sessions'
+import { parseSessions, parseStartedId, UNTITLED, type ListedSession } from './parse'
+import { lastActive, lastReply, readDetails, readSubagentOutput, readSubagents, readTitle, wasInterrupted } from './subagents'
 
 const run = promisify(execFile)
 const TIMEOUT = 15_000
@@ -43,14 +43,22 @@ async function runClaude(path: string, args: string[], cwd = homedir()): Promise
 /** Claude may also name a new session after its id. */
 const nameOf = async (s: Session) => (s.name === UNTITLED || s.name === s.id ? await readTitle(s.sessionId) ?? s.name : s.name)
 
+/** Claude goes on listing an interrupted session as working, just like one that waits for a wakeup it scheduled. */
+const stateOf = async ({ state, idle, sessionId }: ListedSession): Promise<SessionState> =>
+  (state === 'working' && idle && await wasInterrupted(sessionId) ? 'stopped' : state)
+
 async function readSessions(): Promise<Snapshot> {
   const claude = findClaude()
   if ('error' in claude) return { ok: false, ...claude }
   try {
     const sessions = parseSessions(await runClaude(claude.path, ['agents', '--json', '--all']))
-    return { ok: true, sessions: await Promise.all(sessions.map(async (s) => (
-      { ...s, ...await readDetails(s.sessionId), name: await nameOf(s), subagents: await readSubagents(s) }
-    ))) }
+    return { ok: true, sessions: await Promise.all(sessions.map(async (listed) => {
+      const { idle, ...s } = listed
+      return {
+        ...s, ...await readDetails(s.sessionId), state: await stateOf(listed), name: await nameOf(s),
+        hasConversation: await lastActive(s.sessionId) !== null, subagents: await readSubagents(s)
+      }
+    })) }
   } catch (error) {
     return { ok: false, error: 'list-failed', detail: failureDetail(error) }
   }

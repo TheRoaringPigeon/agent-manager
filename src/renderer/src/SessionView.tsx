@@ -35,6 +35,8 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
   // It was listed and now is not, as after "claude rm". While reads fail the last good list stays, so that is not it.
   const gone = id !== null && !session && listedName !== undefined
   const live = !stopped && !gone && (session?.live ?? true)
+  // Or it never got a message, which looks the same. Resuming is still possible, but may surprise.
+  const deleted = session?.hasConversation === false
   // Opening the terminal of a session that is not running resumes it, so that waits for the button. 0 means not opened.
   const [attempt, setAttempt] = useState(live ? 1 : 0)
   const [ended, setEnded] = useState(!live)
@@ -210,9 +212,11 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
           {id !== null && (
             <footer>
               <span role="status">{ended && (gone ? 'Claude no longer lists this session, so it cannot be resumed here.'
-                : live ? 'The terminal closed.' : 'This session is not running. Its conversation is kept.')}</span>
+                : live ? 'The terminal closed.'
+                : deleted ? 'Claude has no saved conversation for this session. Starting it again may run its first prompt again.'
+                : 'This session is not running. Its conversation is kept.')}</span>
               {/* Claude can only attach to a session it lists. */}
-              {ended && !gone && <button className="primary" disabled={archiving} onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>}
+              {ended && !gone && <button className="primary" disabled={archiving} onClick={connect}>{live ? 'Reconnect' : deleted ? 'Start again' : 'Resume'}</button>}
             </footer>
           )}
         </div>

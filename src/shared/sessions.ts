@@ -11,7 +11,7 @@ export interface Session {
   name: string
   cwd: string
   state: SessionState
-  /** False once its process has ended, whatever its state. The conversation is kept and can be resumed. */
+  /** False once its process has ended, whatever its state. It can then be resumed. */
   live: boolean
   /** True if the user took it off the board. Only this app knows, not Claude. */
   archived: boolean
@@ -25,6 +25,11 @@ export interface Session {
   branch: string | null
   /** The id of the model that last replied, such as `claude-opus-5-6`. Null if not known. */
   model: string | null
+  /**
+   * False if Claude has no transcript of it: it never got a message, or Claude deleted the conversation, by default after
+   * 30 days. Resuming it then can send the prompt it was started with again.
+   */
+  hasConversation: boolean
   /** Oldest first. */
   subagents: Subagent[]
 }

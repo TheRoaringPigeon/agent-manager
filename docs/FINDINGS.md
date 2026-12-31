@@ -14,6 +14,16 @@ The packaged app was pointed at a local server, first with a harmless program in
 - From the code, not tried: a download through Electron that stops making progress has no time limit of its own. Ours is a minute.
 - A download with the wrong hash is refused, and its installer is not started. A server that never answers holds up the board for 5 seconds. Being offline, or a repo without a published release, does not hold it up noticeably.
 
+## What settling the open issues found (Claude Code 2.1.358, Windows)
+
+The real `claude.exe` in its own config folder, against a stand-in API.
+
+- A session that starts in a normal terminal is listed for 0.5 to 0.8 seconds with neither `id`, `state` nor `status`. The app leaves it out until it has one.
+- `state: working` with `status: idle` does not mean interrupted. A session is also listed that way for the whole time it waits for a wakeup it scheduled, which can be minutes, and for about 0.1 seconds as it starts.
+- What tells an interrupted session apart is its transcript. Its last `user` or `assistant` entry is then a `user` one whose text starts with `[Request interrupted by user`, in a list of blocks. Only bookkeeping lines follow, also after a stop and resume, until the next message. Pressing Escape at a permission prompt gives the same. Escape before Claude's first reply takes the message back instead, and the session is listed as before it.
+- With `cleanupPeriodDays` set to 1, Claude deleted older transcripts about 10 minutes after an interactive `claude` was opened and left open. The sessions stayed listed with the same ids. `claude attach` then opened an empty conversation, and **sent the first prompt again** if the session had been started with one. One started without a prompt sent nothing.
+- When the process of a waiting background session was ended, Claude started it again after 11 to 13 seconds and asked the model again. The session was `working` for as long as the model's new reply took, so a question that then comes back is a new one, and causes a new alert.
+
 ## What typing right after a resume found (Claude Code 2.1.358, Windows)
 
 - When a stopped session is resumed with `claude attach`, its conversation shows after about half a second, but Claude goes on starting for up to about half a second more. What is typed meanwhile is kept, except that **one space can get lost**. Issue #57.
@@ -55,7 +65,7 @@ The real `claude.exe` in its own config folder, against a stand-in API. The ques
 - In 17 finished turns, that entry was already there when the list first said `done`, and its id was the same 8 seconds later. Those were plain replies, turns that ran a command and turns with a subagent.
 - A failed turn also leaves an `assistant` entry, marked `isApiErrorMessage`, with a new id each time. In 1 of 8 failures the list said `failed` about 0.2 seconds before the entry was there.
 - The id stayed the same when a failed or interrupted session was stopped and resumed without a message, and when Claude's background service was stopped and the session attached to again.
-- A session interrupted with Escape while it ran a command stayed `state: working`, with `status: idle`, also after it was stopped and resumed. One try.
+- A session interrupted with Escape while it ran a command stayed `state: working`, with `status: idle`, also after it was stopped and resumed. See "What settling the open issues found".
 
 ## What the tech debt experiments found (Claude Code 2.1.358, Windows)
 
@@ -63,14 +73,14 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 
 - A new session had a `status` within half a second, in four tries.
 - When the process of a working session was ended from outside, it stayed `state: working` without a `status` for about 10 seconds. Then Claude started it again and it finished. What a shutdown of Windows does was not tried.
-- When the process of a waiting session was ended, Claude started it again after about 10 seconds. It was then listed as `working` for about 0.2 seconds before it was waiting again. A real API may make that longer.
+- When the process of a waiting session was ended, Claude started it again after about 10 seconds. It was then listed as `working` until the model had replied again, which was about 0.2 seconds here and is longer with a real API.
 - A failed session is `state: failed`, `status: idle`. Stopping it leaves `failed` and removes `status`.
 - A normal terminal session with a question has `status: waiting` and `waitingFor: input needed`, as background ones do, but no `state` or `id`. In its first moment it has no `status` either.
 - Resuming a running background session in a normal terminal as well did not list it twice.
 - A finished background session that was resumed in two normal terminals was listed three times with the same `sessionId`: the background one, still `state: done` with its `id`, and one `kind: interactive` entry for each terminal, with its own `pid` and `status` but no `id`. The background one said `done` all the time, also while a terminal was replying or waiting. A terminal's entry had no `status` for about 0.2 seconds after it appeared, and was gone within 3 seconds of closing the terminal.
 - The transcript's last `assistant` entry kept its id when the session was attached to, stopped and resumed without a message, and changed with a new reply. The file's time also changes when a session is stopped or resumed, so it does not tell whether there is a new reply.
 - The last write after `claude stop` came within 0.1 seconds.
-- A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Claude's own cleanup was not seen: making the transcript 60 days old and running `claude -p` did not remove it.
+- A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Making the transcript 60 days old and running `claude -p` did not remove it, but Claude's own cleanup does the same, see "What settling the open issues found".
 
 ## What alerts found (Windows 11, Electron 45)
 

@@ -7,7 +7,7 @@ import { Results } from './results'
 
 const session = (state: SessionState, rest: Partial<Session> = {}): Session => ({
   sessionId: 'a', id: '0000000a', name: 'n', cwd: 'C:\\dev', state, live: true, archived: false, isNew: false,
-  waitingFor: null, startedAt: null, branch: null, model: null, subagents: [], ...rest
+  waitingFor: null, startedAt: null, branch: null, model: null, hasConversation: true, subagents: [], ...rest
 })
 const LINGER = 5_000
 
@@ -34,6 +34,11 @@ afterEach(() => {
 describe('Results', () => {
   it('marks a session that finished or failed, until it does something else', () => {
     expect(reads('working', 'done', 'done', 'working', 'failed', 'blocked')).toEqual([false, true, true, false, true, false])
+  })
+
+  it('marks the result that follows an interruption, and not the interruption', () => {
+    expect(reads('working', 'stopped', 'stopped', 'done')).toEqual([false, false, false, true])
+    expect(reads('stopped', 'done')).toEqual([false, true])
   })
 
   it('marks nothing that was finished when the app was first used', () => {
