@@ -36,6 +36,11 @@ describe('Results', () => {
     expect(reads('working', 'done', 'done', 'working', 'failed', 'blocked')).toEqual([false, true, true, false, true, false])
   })
 
+  it('marks the result that follows an interruption, and not the interruption', () => {
+    expect(reads('working', 'stopped', 'stopped', 'done')).toEqual([false, false, false, true])
+    expect(reads('stopped', 'done')).toEqual([false, true])
+  })
+
   it('marks nothing that was finished when the app was first used', () => {
     expect(reads('done', 'done', 'working', 'done')).toEqual([false, false, false, true])
   })

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nested } from '../shared/subagents'
-import { lastActive, lastReply, parseTranscript, projectsFolder, readDetails, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, lastReply, parseTranscript, projectsFolder, readDetails, readSubagentOutput, readSubagents, readTitle, wasInterrupted } from './subagents'
 
 let projects: string
 let folder: string
@@ -85,6 +85,48 @@ describe('lastReply', () => {
   it('is null without a transcript', async () => {
     expect(await lastReply('s-1', projects)).toBeNull()
     expect(await lastReply('../s-1', projects)).toBeNull()
+  })
+})
+
+describe('wasInterrupted', () => {
+  const write = (...lines: object[]) =>
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join(''))
+  const user = (content: unknown, rest = {}) => ({ type: 'user', message: { role: 'user', content }, ...rest })
+  const block = (text: string) => [{ type: 'text', text }]
+  const reply = { type: 'assistant', message: { content: block('Hello') } }
+  const refused = user([{ type: 'tool_result', tool_use_id: 't', content: 'Rejected' }])
+
+  it('is true until something is said after the interruption', async () => {
+    write(user('Hi'), reply, refused)
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+    write(user(block('[Request interrupted by user for tool use]')))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    // What Claude writes by itself, also when it is stopped and resumed.
+    write({ type: 'system', content: 'user' }, { type: 'last-prompt', lastPrompt: '"user"' }, { type: 'ai-title', aiTitle: '"assistant"' })
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(user('Go on'))
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+    write(user('[Request interrupted by user]'))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(reply)
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+  })
+
+  it('goes only by the session itself, not by its subagents', async () => {
+    write(user(block('[Request interrupted by user]')), { ...reply, isSidechain: true })
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(reply, user(block('[Request interrupted by user]'), { isSidechain: true }))
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+  })
+
+  it('takes only what the message starts with', async () => {
+    write(user('What does "[Request interrupted by user]" mean?'))
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+  })
+
+  it('is false without a transcript', async () => {
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+    expect(await wasInterrupted('../s-1', projects)).toBe(false)
   })
 })
 

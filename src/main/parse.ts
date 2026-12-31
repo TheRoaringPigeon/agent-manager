@@ -1,5 +1,10 @@
 import type { Session, SessionState } from '../shared/sessions'
 
+export interface ListedSession extends Session {
+  /** False while Claude lists it as busy, or as something new. Also true for one that has no process. */
+  idle: boolean
+}
+
 const STATES = new Map<string, SessionState>(
   (['working', 'blocked', 'done', 'failed', 'stopped'] as const).map((state) => [state, state])
 )
@@ -62,8 +67,8 @@ function rank({ id, live, state }: Session): number {
  * Claude lists a finished background session once more for each normal terminal that resumed it, all with one session
  * id. Everything after this expects a conversation only once.
  */
-function onePerConversation(sessions: Session[]): Session[] {
-  const best = new Map<string, Session>()
+function onePerConversation(sessions: ListedSession[]): ListedSession[] {
+  const best = new Map<string, ListedSession>()
   for (const session of sessions) {
     const other = best.get(session.sessionId)
     if (!other || rank(session) < rank(other)) best.set(session.sessionId, session)
@@ -75,10 +80,10 @@ function onePerConversation(sessions: Session[]): Session[] {
  * Reads the output of `claude agents --json --all`, which leaves out subagents, branches and models. Gives each
  * conversation once. Throws if it is not a JSON list.
  */
-export function parseSessions(output: string, now = Date.now()): Session[] {
+export function parseSessions(output: string, now = Date.now()): ListedSession[] {
   const list: unknown = JSON.parse(output)
   if (!Array.isArray(list)) throw new Error('Expected a list of sessions')
-  return onePerConversation(list.flatMap((item: unknown): Session[] => {
+  return onePerConversation(list.flatMap((item: unknown): ListedSession[] => {
     if (typeof item !== 'object' || item === null) return []
     const raw = item as Record<string, unknown>
     const sessionId = text(raw.sessionId)
@@ -90,6 +95,7 @@ export function parseSessions(output: string, now = Date.now()): Session[] {
       id: text(raw.id),
       name: text(raw.name) ?? UNTITLED,
       state: stateOf(raw),
+      idle: (text(raw.status) ?? 'idle') === 'idle',
       live: isLive(raw, now),
       archived: false,
       isNew: false,
