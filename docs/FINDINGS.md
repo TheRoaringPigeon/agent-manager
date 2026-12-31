@@ -6,6 +6,7 @@ What we learned by trying things, mostly about how Claude Code behaves on Window
 
 - When a stopped session is resumed with `claude attach`, its conversation shows after about half a second, but Claude goes on starting for up to about half a second more. What is typed meanwhile is kept, except that **one space can get lost**. Issue #57.
 - It happens without this app too. With single letters separated by spaces, it lost one in 10 of 28 tries, always a space and never a letter. Probably Claude trims what was typed before it was ready.
+- Claude turns on bracketed paste (`ESC[?2004h`) once it has started. Nothing was lost in 36 tries that waited for that, against 12 of 14 that did not. The real CLI tests wait for it.
 
 ## What the fake API experiment found (Claude Code 2.1.358, Windows)
 

@@ -120,10 +120,28 @@ async function remove(folder) {
   }
 }
 
+/**
+ * Does what starts Claude in the open terminal, and waits until Claude is ready for typing. Before that it can lose a
+ * space. It has no official sign for this, but turns on bracketed paste once it has started. See docs/FINDINGS.md.
+ */
+export async function untilReady(page, start) {
+  // Listens before the start, so that the sign cannot be missed.
+  const ready = page.evaluate(() => new Promise((done, fail) => {
+    let output = ''
+    const finish = (then) => { stop(); clearTimeout(timer); then() }
+    const stop = window.agentManager.onTerminalData((_id, data) => {
+      output += data
+      if (output.includes('\x1b[?2004h')) finish(done)
+    })
+    const timer = setTimeout(() => finish(() => fail(new Error('Claude did not say that it is ready'))), 20_000)
+  }))
+  await Promise.all([ready, start()])
+}
+
 /** Starts a session from the app, and leaves it open. */
 export async function startSession(page) {
   await page.getByRole('button', { name: 'New session' }).first().click()
-  await page.getByRole('button', { name: 'Choose another folder…' }).click()
+  await untilReady(page, () => page.getByRole('button', { name: 'Choose another folder…' }).click())
   const view = page.locator('dialog.session')
   await view.getByText('❯').first().waitFor()
   return view
