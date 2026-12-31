@@ -2,14 +2,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
-import electronPath from 'electron'
-import { _electron } from 'playwright-core'
+import { launchDemo } from './launch.mjs'
 
 const isRunning = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
 
 async function quits(whenToClose) {
-  const env = { ...process.env, npm_node_execpath: process.execPath }
-  const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--demo'], env })
+  const app = await launchDemo()
   const page = await app.firstWindow()
   await page.waitForSelector('.card')
   const pid = await app.evaluate(() => process.pid)

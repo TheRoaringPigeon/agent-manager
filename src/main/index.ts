@@ -6,7 +6,7 @@ import { CHANNELS, type Session } from '../shared/sessions'
 import { viewKey } from '../shared/viewKey'
 import { groupByFolder } from '../shared/workspaces'
 import { claudeBackend } from './claude'
-import { demoBackend, demoIdes } from './demo'
+import { demoBackend, demoIdes, demoUpdater } from './demo'
 import { addActions } from './actions'
 import { Alerts, Notices } from './alerts'
 import { Archive } from './archive'
@@ -15,6 +15,7 @@ import { installedIdes } from './ides'
 import { Results } from './results'
 import { Settings } from './settings'
 import { Terminal } from './terminal'
+import { githubUpdater, Updates } from './updates'
 import { SessionWatcher } from './watcher'
 
 // Read before the next line removes it.
@@ -23,10 +24,16 @@ const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 removeLauncherVariables(process.env)
 
 const demo = process.argv.includes('--demo')
-// So that trying the demo, or testing with it, does not change what the real app remembers.
+/** Null for the installed app. */
+const variant = demo ? 'demo' : app.isPackaged ? null : 'dev'
+// So that the demo, and running from source, do not change what the installed app remembers. The lock
+// that allows only one window is in this folder too, so the installed app can run beside the others.
 if (demo) app.setPath('userData', join(app.getPath('temp'), 'agent-manager-demo'))
+// The tests with the real Claude choose a folder of their own.
+else if (variant && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', join(app.getPath('appData'), `agent-manager-${variant}`))
 // Windows needs this for notifications, and shows it as their sender. It cannot contain spaces.
-app.setAppUserModelId(demo ? 'agent-manager.demo' : 'agent-manager')
+// The installed app's must match electron-builder.yml.
+app.setAppUserModelId(variant ? `agent-manager.${variant}` : 'agent-manager')
 // The demo reads from memory, so it can be quick, which keeps the window tests short.
 const VISIBLE_DELAY = demo ? 300 : 3_000
 const HIDDEN_DELAY = 10_000
@@ -47,6 +54,11 @@ const results = new Results(demo ? null : join(app.getPath('userData'), 'seen.js
 const alerts = new Alerts()
 const notices = new Notices()
 
+/** Draws the user back to the window. Its focus handler ends this. */
+function flashUnlessFocused(): void {
+  if (win && !win.isFocused()) win.flashFrame(true)
+}
+
 function alertAbout(session: Session): void {
   const key = viewKey(session)
   // The user can already see it.
@@ -64,7 +76,7 @@ function alertAbout(session: Session): void {
   })
   notices.add(session, notification)
   notification.show()
-  if (!win.isFocused()) win.flashFrame(true)
+  flashUnlessFocused()
 }
 
 const watcher = new SessionWatcher(
@@ -104,6 +116,17 @@ const terminal = new Terminal({
   exit: (id) => win?.webContents.send(CHANNELS.terminalExit, id)
 })
 
+const updater = () => {
+  if (demo) return process.argv.includes('--update') ? demoUpdater : null
+  return app.isPackaged ? githubUpdater() : null
+}
+const updates = new Updates(
+  updater(),
+  (percent) => win?.webContents.send(CHANNELS.updateProgress, percent),
+  flashUnlessFocused,
+  () => app.quit()
+)
+
 async function chooseFolder(): Promise<string | null> {
   if (!win) return null
   const { filePaths } = await dialog.showOpenDialog(win, { title: 'Folder for the new session', properties: ['openDirectory'] })
@@ -116,7 +139,7 @@ function createWindow(): void {
     height: 760,
     minWidth: 720,
     minHeight: 420,
-    title: demo ? 'agent-manager (demo)' : 'agent-manager',
+    title: `agent-manager ${app.getVersion()}${variant ? ` (${variant})` : ''}`,
     backgroundColor: '#1b212c',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -173,11 +196,10 @@ if (!demo && !app.requestSingleInstanceLock()) {
     updateSeen()
   }
   const onResume = (id: string) => alerts.resumed(id)
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing, onResume })
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, updates, chooseFolder, onViewing, onResume })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()
-    watcher.start()
   })
   // node-pty can freeze the app while it quits if a terminal is still starting or closing.
   app.on('will-quit', (event) => {

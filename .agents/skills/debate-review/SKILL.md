@@ -28,7 +28,7 @@ Rare still matters when the harm is a crash, lost data or something that cannot 
 
 ## 1. Set the scope
 
-Use what the user named. Otherwise review the uncommitted changes, including untracked files, which `git diff` leaves out. If there are none, review the branch against `main`. If that is empty too, ask.
+Use what the user named. Otherwise review the uncommitted changes, including untracked files, which `git diff` leaves out. If there are none, review the branch against `development`. If that is empty too, ask.
 
 Create `.agents/reviews/<YYYY-MM-DD-HHMM>/` for this run. It is ignored by Git, because the repo is public and findings may describe security holes. Write `scope.md` there: the files under review, how to see the changes, what the change is meant to do, and that nobody may change project files, touch real Claude sessions, or run a build or the window tests, which share one output folder. Say too that nobody may run the real `claude`: an experiment that looks programs up by name gets a PATH holding only its own stand-ins.
 
@@ -68,7 +68,7 @@ Use one fixer, or several only if the fixes are large and share no files. Give i
 
 Compare the changed files with `before/`. Check that each finding is really fixed, nothing unrelated changed, and the fix itself cannot fail in a way that meets the bar. Then run every check listed in `AGENTS.md` yourself. Send failures back to the fixer. If a fix still fails after two tries, stop and tell the user.
 
-Add the outcome of each fix to `verdict.md`. Update the project docs if a fix made them wrong. Unless the review is of a PR by someone else, open a GitHub issue for anything marked **open** and any minor finding the user would notice, as `AGENTS.md` describes under "Known problems". Security holes go only in your report. Do not commit, and do not start another round of review: this one is finished.
+Add the outcome of each fix to `verdict.md`. Update the project docs if a fix made them wrong. Unless the review is of a PR by someone else, open a GitHub issue for anything marked **open** and any minor finding the user would notice, as `AGENTS.md` describes under "Known problems". Security holes go only in your report. Update `docs/CURRENT_TASK.md` with the result and what comes next. Do not commit, and do not start another round of review: this one is finished.
 
 ## 8. Report
 

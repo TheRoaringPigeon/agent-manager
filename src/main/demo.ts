@@ -6,6 +6,7 @@ import type { Session } from '../shared/sessions'
 import type { Subagent, SubagentEntry } from '../shared/subagents'
 import type { Backend } from './backend'
 import type { Ides } from './ides'
+import type { Updater } from './updates'
 
 const startedAt = Date.now()
 const session = (n: number, folder: string, name: string, rest: Partial<Session>): Session => ({
@@ -173,4 +174,16 @@ export const demoBackend: Backend = {
 export const demoIdes: Ides = {
   list: () => [{ id: 'vscode', name: 'VS Code' }, { id: 'cursor', name: 'Cursor' }],
   open: async (id, folder) => (id === 'cursor' ? { ok: false, detail: `This folder no longer exists: ${folder}` } : { ok: true })
+}
+
+/** Used only with `--update`. Installs nothing, which also shows how a failure looks. */
+export const demoUpdater: Updater = {
+  check: async () => '9.9.9',
+  async download(onProgress) {
+    for (let percent = 0; percent <= 100; percent += 5) {
+      onProgress(percent)
+      await wait(100)
+    }
+  },
+  install: async () => { throw new Error('The demo installs nothing.') }
 }

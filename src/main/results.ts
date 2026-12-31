@@ -18,6 +18,8 @@ export class Results {
   /** What the page shows, as for setViewing. */
   private viewing: string | null = null
   private left = { key: '', until: 0 }
+  /** The conversations that were open in another terminal when last marked. */
+  private elsewhere = new Set<string>()
 
   constructor(
     /** The demo has no file, so it forgets. */
@@ -39,8 +41,8 @@ export class Results {
 
   /** Call with each list that was just read, before marking it. Separate, so that marking never has to wait. */
   async loadReplies(sessions: readonly Session[]): Promise<void> {
-    const finished = sessions.filter(isFinished)
-    this.replies = new Map(await Promise.all(finished.map(async ({ sessionId }) => [sessionId, await this.lastReply(sessionId)] as const)))
+    const needed = sessions.filter((session) => isFinished(session) || isElsewhere(session))
+    this.replies = new Map(await Promise.all(needed.map(async ({ sessionId }) => [sessionId, await this.lastReply(sessionId)] as const)))
   }
 
   /** Marks the sessions with a new result, going by the replies loaded last. Call it again when the user may have seen one. */
@@ -53,7 +55,9 @@ export class Results {
       const finished = isFinished(session)
       const reply = this.replies.get(sessionId) ?? null
       const seenReply = seen.get(sessionId) ?? null
-      if (!finished) seen.delete(sessionId)
+      // What is said in another terminal is read there. Its last reply may only be found once that terminal has closed.
+      if (isElsewhere(session) || (finished && this.elsewhere.has(sessionId))) seen.set(sessionId, reply ?? seenReply)
+      else if (!finished) seen.delete(sessionId)
       else if (first || this.isWatched(session)) seen.set(sessionId, reply ?? seenReply)
       else if (seen.has(sessionId) && reply !== null && reply !== seenReply) {
         // Claude can list a failure just before it saves the reply, so one that was not known does not count as new.
@@ -65,6 +69,7 @@ export class Results {
     })
     const changed = first || seen.size !== this.seen!.size || [...seen].some(([id, reply]) => this.seen!.get(id) !== reply)
     this.seen = seen
+    this.elsewhere = new Set(sessions.filter(isElsewhere).map((s) => s.sessionId))
     if (changed) this.save(seen)
     return marked
   }
@@ -87,8 +92,10 @@ export class Results {
   }
 }
 
+const isElsewhere = (session: Session) => session.id === null
+
 /** One in another terminal cannot be opened here, so its badge would never mean anything. */
-const isFinished = (session: Session) => session.id !== null && RESULTS.includes(session.state)
+const isFinished = (session: Session) => !isElsewhere(session) && RESULTS.includes(session.state)
 
 /** Null if there is no list, or a damaged one. */
 function readSeen(file: string): Map<string, string | null> | null {

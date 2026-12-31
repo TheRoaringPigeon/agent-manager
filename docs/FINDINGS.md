@@ -2,6 +2,52 @@
 
 What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
+## What trying the updater found (electron-updater 6.8.11, Windows)
+
+The packaged app was pointed at a local server, first with a harmless program in place of the installer. Then a renamed copy of the app was installed and updated itself from 0.1.0 to 0.1.1 with a real installer. Not tried: a download from a GitHub release.
+
+- In the real update, the screen was empty for half a second before the installer's window and 1.5 seconds after it. That window showed for 12 seconds. The new version opened by itself, settings were kept, and a running `claude.exe` was not affected.
+
+- GitHub release files can be downloaded in parts, but only one part for each request: several in one request gave error 501. The updater asks GitHub for one at a time, so an update should download only what changed. Not yet seen with our own releases.
+- `quitAndInstall` closes the app even if the installer cannot be started. Calling `install` and quitting separately avoids that: a failed start is reported before `setImmediate` runs.
+- If Windows refuses to start the installer, the updater tries again through `elevate.exe`. Without that file, the failure is reported.
+- From the code, not tried: a download through Electron that stops making progress has no time limit of its own. Ours is a minute.
+- A download with the wrong hash is refused, and its installer is not started. A server that never answers holds up the board for 5 seconds. Being offline, or a repo without a published release, does not hold it up noticeably.
+
+## What typing right after a resume found (Claude Code 2.1.358, Windows)
+
+- When a stopped session is resumed with `claude attach`, its conversation shows after about half a second, but Claude goes on starting for up to about half a second more. What is typed meanwhile is kept, except that **one space can get lost**. Issue #57.
+- It happens without this app too. With single letters separated by spaces, it lost one in 10 of 28 tries, always a space and never a letter. Probably Claude trims what was typed before it was ready.
+- Claude turns on bracketed paste (`ESC[?2004h`) once it has started. Nothing was lost in 36 tries that waited for that, against 12 of 14 that did not. The real CLI tests wait for it.
+
+## What the fake API experiment found (Claude Code 2.1.358, Windows)
+
+The code is in `spikes/fake-api/`.
+
+- The real `claude.exe` works against a fake API on 127.0.0.1 with an invented key, both `claude -p` and `claude --bg`. The server only had to answer `POST /v1/messages`, streamed and not.
+- A new `CLAUDE_CONFIG_DIR` gave an empty session list and its own background service. `claude daemon stop --any` there stopped only its own sessions. The real session list, settings and login were the same afterwards.
+- **A small model decides `state`.** After a turn ends, Claude sends the end of the last message to a small model, which answers `working`, `blocked`, `done` or `failed` as JSON. So the state of an idle session is a judgement and can be wrong. When the answer was not valid JSON, finished sessions stayed `state: working`, `status: idle`.
+- Questions and permission prompts showed as `status: waiting` with `waitingFor`, as in the phase 2 table. New combinations, for background sessions:
+
+| Situation | `state` | `status` | `waitingFor` |
+|---|---|---|---|
+| Turn ended, judged to need the user | `blocked` | `idle` | |
+| Turn ended, judged to have failed | `failed` | `idle` | |
+| The API refused the request (error 400) | `failed` | `idle` | |
+
+- First run asks, in order: theme, approval of the key (No is selected), security notes, folder trust (No is selected).
+- In a VS Code terminal it also offers to change that terminal's settings, **outside the config folder**, with Yes selected. Removing `TERM_PROGRAM` and the `VSCODE_` variables avoided the question.
+- All of it can be prepared instead. In `.claude.json` in the config folder, set `hasCompletedOnboarding`, `customApiKeyResponses.approved` (the last 20 characters of the key) and `projects["C:/path/with/slashes"].hasTrustDialogAccepted`. This format is internal and may change.
+- Without approval of the key, `claude -p` still uses it, but a background session says "Not logged in" and waits as `blocked`.
+- With empty settings, background sessions started in auto mode: one command ran without asking, and another was refused because auto mode's safety check was unavailable. Setting `permissions.defaultMode` to `default` brought permission prompts back. Approving one through `claude attach` worked.
+- A session gets the PATH of the command that started it, even when the background service was already running with another PATH. This is how issue #12 happens.
+- A session keeps its id, its session id and its conversation when it is stopped and resumed through `claude attach`.
+- Resuming fails with "No LLM gateway" if `ANTHROPIC_BASE_URL` was only in the environment. It worked with the address in `env` in `settings.json`. This would affect users of a gateway, not those with a normal login.
+- After `claude daemon stop --any`, something can keep a session's folder open for a while: usually under half a second, once more than 8.
+- With subagents that started subagents, a session stayed `state: working`, `status: idle` after all had finished, in three tries out of three, when the stand-in API replied instantly. It lasted until the next message. With replies after 0.3 seconds or more it became `done`. A real API is never instant, so this was not seen as a problem for users, but the cause inside Claude is unknown.
+- Claude writes a folder for each session in `%TEMP%\claude`, outside `CLAUDE_CONFIG_DIR`, and leaves it there. `CLAUDE_CODE_TMPDIR` moves it.
+- Two copies of the app with different `--user-data-dir` folders ran side by side, each with its own lock. A second copy with the same folder quit at once. With `CLAUDE_CONFIG_DIR` set, they listed only that folder's sessions.
+
 ## What issue #37 found (Claude Code 2.1.358, Windows)
 
 The real `claude.exe` in its own config folder, against a stand-in API. The question was whether the `uuid` of the transcript's last `assistant` entry can tell two results of one session apart. It can.
@@ -21,6 +67,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 - A failed session is `state: failed`, `status: idle`. Stopping it leaves `failed` and removes `status`.
 - A normal terminal session with a question has `status: waiting` and `waitingFor: input needed`, as background ones do, but no `state` or `id`. In its first moment it has no `status` either.
 - Resuming a running background session in a normal terminal as well did not list it twice.
+- A finished background session that was resumed in two normal terminals was listed three times with the same `sessionId`: the background one, still `state: done` with its `id`, and one `kind: interactive` entry for each terminal, with its own `pid` and `status` but no `id`. The background one said `done` all the time, also while a terminal was replying or waiting. A terminal's entry had no `status` for about 0.2 seconds after it appeared, and was gone within 3 seconds of closing the terminal.
 - The transcript's last `assistant` entry kept its id when the session was attached to, stopped and resumed without a message, and changed with a new reply. The file's time also changes when a session is stopped or resumed, so it does not tell whether there is a new reply.
 - The last write after `claude stop` came within 0.1 seconds.
 - A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Claude's own cleanup was not seen: making the transcript 60 days old and running `claude -p` did not remove it.
@@ -28,6 +75,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 ## What alerts found (Windows 11, Electron 45)
 
 - Windows accepts notifications from the app without an installer or a Start menu shortcut, as long as it calls `setAppUserModelId`. Windows reported them as enabled and kept them in its notification history.
+- Windows keeps a notification for 3 days if nothing removes it, also after the app that made it has closed. One left by an older version can look like a new bug. `ToastNotificationManager.History.GetHistory('agent-manager.demo')` in PowerShell lists them, and `ExpirationTime` minus 3 days is when each was made. The app's own were gone after it closed in 8 demo runs: with one or two notifications, minimized, with a session open, and closed the moment one appeared. Ending `npm run demo` with Ctrl+C leaves them listed, in two tries by hand, while closing the window with the X cleared them.
 - Electron's `show` event only means that Windows took the notification, not that it appeared on screen. Clicking a real one while the app was minimized did reach the app and bring its window forward.
 - In the demo, type `ask` in a session's terminal and press Enter. About 3 seconds later that session needs you, which leaves time to minimize the window. The notification can then take 10 seconds more, because a minimized app reads the list less often. This works once per session.
 
@@ -52,6 +100,9 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 
 - Sessions started in a normal terminal showed only `status` (`busy` or `idle`), with no `state` or short `id`.
 - Subagents are in `~/.claude/projects/<project>/<session id>/subagents/`: `agent-<id>.jsonl` is the transcript, and `agent-<id>.meta.json` has the type, description, model and a `finished` flag. This is an internal format that may change, so keep the code that reads it in one place.
+- A packaged app needs only `lib` and `prebuilds/win32-x64` from node-pty, unpacked from the archive. All window tests passed that way.
+- When an app makes a notification, Electron creates or rewrites the Start menu entry with its program name, even if the notification is never shown. A packaged test build took over the entry `agent-manager` that way, so `e2e/packaged.mjs` runs the tests with an empty home folder.
+- Electron finds `%APPDATA%` through `USERPROFILE`, so a test can isolate the app with an empty home folder. `AppData\Roaming` must exist in it, or the app fails to start.
 - npm did not run node-pty's install scripts, but its bundled Windows build loaded without them. Electron needed `node node_modules/electron/install.js` to download its program.
 
 ## What phase 4 found (Claude Code 2.1.358, Windows)
@@ -70,7 +121,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 - Subagents started by other subagents are in the same folder. Their `.meta.json` has `parentAgentId`.
 - `finished` is missing while a subagent works and `true` when it ends. One interrupted by stopping the session may never get it, so the app also checks that the session is running and the transcript changed in the last 15 minutes.
 - While a subagent waits for permission, the session reports `state: blocked` and `waitingFor: permission prompt`, and the transcript is silent. The app then ignores the 15 minutes.
-- The final report is a call to a tool named `SubagentHandback`.
+- The final report is a call to a tool named `SubagentHandback`. That tool is not always offered: against the stand-in API it was not, and the subagent's last message was the report.
 
 ## What the trust step found (Claude Code 2.1.358, Windows)
 

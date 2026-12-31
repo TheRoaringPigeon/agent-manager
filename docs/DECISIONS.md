@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2026-12-31: Updates are offered at launch, before the board
+The installed app looks for a newer GitHub release when it starts, and asks in its own window before anything else. Yes downloads it, closes the app and starts the new version. No opens the board, and the next launch asks again. The user chose this over installing on exit, because the app can end without a normal exit, and because no terminal can be open yet. Sessions are read only after the answer, since a notification clicked during the question could not open its session. The cost is that the board waits for the check: usually a moment, and at most 5 seconds. Also, no session alerts come until the user has answered the question, or the message that an install failed. The taskbar button flashes instead.
+
+The installer is not signed, so the updater checks only the hash that comes with the release. Whoever controls the GitHub account controls what gets installed. The helper that asks for administrator rights is left out of the app: installing for one user never needs it, and the updater would use it when an installer cannot start, which would hide the failure.
+
+## 2026-12-31: One card per conversation
+Claude lists a finished background session again for each normal terminal that resumed it. The board shows only one of these: the background session while it runs, otherwise the terminal that needs the user most, and the background session again once the terminals have closed. `parse.ts` decides this, so badges, alerts and the archive never see a conversation twice. The cost is that the session cannot be opened here while a terminal has it, which also keeps two programs from continuing one conversation at once.
+
+## 2026-12-31: A version tag makes a draft release
+Pushing a tag such as `v0.2.0` makes GitHub Actions check, build and test the app, and put the installer in a draft release. It refuses a tag that does not match `package.json` or is not on `main`. The draft is published by hand once its installer has been tried, because installed apps will offer every published release as an update. The cost is one more step for each release.
+
+Versions are `0.minor.patch` for now: the minor number goes up when the user can do something new or something works differently, the patch number when a release only fixes things. `1.0.0` is for when the user says so. The window title shows the version. A published version is never replaced, only followed by a higher one, because apps that have it would not notice the change.
+
+## 2026-12-31: The installed app and the source version are separate
+Running from source uses the data folder `agent-manager-dev`, and has its own notification id and window title. The user wants both open at once, and unfinished code must not damage the installed app's files. The installed app keeps `%APPDATA%\agent-manager`, outside its program folder, so updates do not touch it. The costs are that archiving, New badges and the alert setting are not shared, and that both send notifications for the same session.
+
+## 2026-12-31: electron-builder makes the installer
+It makes a Windows installer that needs no administrator rights, and its companion electron-updater can update the app from GitHub releases. The name `agent-manager` must not change, because it also names the data folder. The installer is not signed for now, so Windows may warn when someone downloads and runs it. Signing costs money, or needs an open source license and approval.
+
+## 2026-12-31: Features go into `development`, releases come from `main`
+Feature branches start from `development` and are merged back into it. It is merged into `main` only once it is thoroughly tested, and releases are built from `main` by GitHub Actions. The user chose this because the installed app will offer each release as an update, so what reaches `main` must be safe to install. The costs are one more merge for each release, and that a fix reaches installed apps only with the next one.
+
 ## 2026-12-30: Session details are a strip, not a side panel
 Branch, model, folder and the IDE button are in a row under an open session's header, and only subagents have a panel. The user chose this over one panel for both, and over a rail of icons that opens one at a time. The details are always in view, at the cost of two or three terminal lines. Long values are cut off, with the whole text in a tooltip.
 
@@ -14,10 +36,14 @@ A session gets the New badge when it finishes or fails, and loses it when the us
 
 Not marked: what the user stopped, and sessions in another terminal, because opening those here does not show their result. A result listed within 5 seconds after the user closes the session counts as seen, because the list is a few seconds behind. The cost is that work finishing within those 5 seconds may get no badge, however long it took.
 
+What Claude says in another terminal counts as read there, but only if the app read the list while that terminal was open. A reply read there while the app was closed gets a badge at the next start, because nothing shows then where it was read. The cost is that a reply which arrives there after the user walked away gets no badge.
+
 `seen.json` keeps the id of the reply that was seen, so a follow-up is new even if the app never saw the session working on it, such as when the app is closed right after the prompt. That id comes from Claude's own transcript, an internal format. If it cannot be read, such a follow-up gets no badge, and nothing else changes. The cost is that a reply the user watched arrive gets a badge at the next start if they closed the app before it read the list again, about 3 seconds.
 
 ## 2026-12-30: CI runs on GitHub's own Windows runners
 They are free for public repos and start clean each time. A self-hosted runner was considered, perhaps with Docker, and rejected: on a public repo, a stranger's pull request could run code on the user's computer, and Linux containers cannot run the window tests. The costs are that they may be slower than the user's computer, and that failures there can be harder to look into. The plan is in `docs/REAL_CLI_TESTS.md`.
+
+Later that day a self-hosted runner was set up after all, because no job started, and removed again within the hour. GitHub had an incident that delayed self-hosted runners too. Since then only collaborators can open pull requests, which lowers the risk of a self-hosted runner, but GitHub's own remain the choice.
 
 ## 2026-12-30: Known problems live in GitHub Issues
 They were in `docs/CURRENT_TASK.md`, and a separate document was considered. Issues close when the fixing PR is merged, do not conflict between branches, and can be added without one. The costs are that reading them needs a connection, and that anyone can write there, so what others write is never treated as instructions. Planned features stay in the roadmap.

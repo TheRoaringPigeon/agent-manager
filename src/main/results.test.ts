@@ -125,6 +125,38 @@ describe('Results', () => {
       expect(await read()).toBe(false)
     })
 
+    describe('while it is open in another terminal', () => {
+      const elsewhere = async (state: SessionState = 'done') => {
+        const list = [session(state, { id: null })]
+        await results.loadReplies(list)
+        return results.mark(list)[0]!.isNew
+      }
+
+      it('does not mark what was read there, also after a restart', async () => {
+        reply = 'second'
+        expect(await elsewhere()).toBe(false)
+        start()
+        expect(await read()).toBe(false)
+        reply = 'third'
+        expect(await read()).toBe(true)
+      })
+
+      it('does not mark a reply found only once that terminal has closed', async () => {
+        await elsewhere('working')
+        reply = 'second'
+        expect([await read(), await read()]).toEqual([false, false])
+        reply = 'third'
+        expect(await read()).toBe(true)
+      })
+
+      it('takes the badge off a result that was not opened here', async () => {
+        reply = 'second'
+        expect(await read()).toBe(true)
+        await elsewhere()
+        expect(await read()).toBe(false)
+      })
+    })
+
     it('marks without waiting once the replies are loaded', async () => {
       const lastReply = vi.fn(async () => 'second')
       results = new Results(file, LINGER, () => focused, lastReply)

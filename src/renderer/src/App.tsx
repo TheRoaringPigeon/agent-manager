@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { groupByFolder } from '../../shared/workspaces'
 import type { Session, Snapshot } from '../../shared/sessions'
 import { AlertSwitch } from './AlertSwitch'
@@ -70,6 +70,14 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
   useEffect(() => window.agentManager.setViewing(viewing), [viewing])
   useEffect(() => window.agentManager.onOpenView(open), [open])
   const session = sessions.find((s) => viewKey(s) === openKey)
+  // A conversation gets another key when it is resumed in a normal terminal, and again when that closes. Follow it.
+  // The session id can change too while the key stays, as after /clear.
+  const [shown, setShown] = useState<{ key: string; sessionId: string } | null>(null)
+  if (session && openKey && (shown?.key !== openKey || shown.sessionId !== session.sessionId)) setShown({ key: openKey, sessionId: session.sessionId })
+  const moved = !session && openKey && shown?.key === openKey ? sessions.find((s) => s.sessionId === shown.sessionId) : undefined
+  const movedKey = moved && viewKey(moved)
+  // Before the screen is drawn, or it would say for a moment that the session is gone.
+  useLayoutEffect(() => { if (movedKey) open(movedKey) }, [movedKey, open])
   const newButton = <button className="primary" onClick={() => { setNotice(null); setChoosing(true) }}>New session</button>
 
   // Always present, because screen readers announce changes inside it.

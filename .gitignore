@@ -10,13 +10,15 @@
 node_modules/
 dist/
 out/
-release/
+/release/
 *.tsbuildinfo
 
 # Notes on the work in hand, kept on each computer
 /docs/CURRENT_TASK.md
+/docs/INSTALLER.md
 /docs/TECH_DEBT.md
 /docs/MANUAL_TESTS.md
+/pr-review.md
 
 # Secrets and local settings
 .env

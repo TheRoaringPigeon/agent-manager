@@ -31,7 +31,8 @@ const archive = { set: vi.fn() }
 const settings = { alerts: true, setAlerts: vi.fn() }
 const onViewing = vi.fn()
 const onResume = vi.fn()
-const watcher = { latest: failed as Snapshot, sessions: [listed], refresh, setArchived: vi.fn() }
+const watcher = { latest: failed as Snapshot, sessions: [listed], refresh, setArchived: vi.fn(), start: vi.fn() }
+const updates = { check: vi.fn(async () => '0.2.0'), install: vi.fn(async () => ({ ok: true as const })) }
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
 
 beforeEach(() => {
@@ -41,11 +42,18 @@ beforeEach(() => {
   watcher.sessions = [listed]
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, archive, ides, settings, terminal, watcher, onViewing, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, archive, ides, settings, terminal, updates, watcher, onViewing, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
 describe('actions', () => {
+  it('reads sessions only once the board asks, not during the question about an update', async () => {
+    expect(await call(CHANNELS.updateCheck)).toBe('0.2.0')
+    expect(watcher.start).not.toHaveBeenCalled()
+    expect(call(CHANNELS.get)).toBe(failed)
+    expect(watcher.start).toHaveBeenCalledTimes(1)
+  })
+
   it('starts sessions only in listed or chosen folders', async () => {
     expect(await call(CHANNELS.start, 'C:\\dev\\chosen')).toMatchObject({ ok: false })
     expect(backend.startSession).not.toHaveBeenCalled()

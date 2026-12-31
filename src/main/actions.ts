@@ -5,6 +5,7 @@ import type { Backend } from './backend'
 import type { Ides } from './ides'
 import type { Settings } from './settings'
 import type { Terminal } from './terminal'
+import type { Updates } from './updates'
 import type { SessionWatcher } from './watcher'
 
 interface Parts {
@@ -12,8 +13,9 @@ interface Parts {
   archive: Pick<Archive, 'set'>
   ides: Ides
   settings: Pick<Settings, 'alerts' | 'setAlerts'>
-  watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'refresh' | 'setArchived'>
+  watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'start' | 'refresh' | 'setArchived'>
   terminal: Pick<Terminal, 'open' | 'end' | 'write' | 'resize' | 'close'>
+  updates: Pick<Updates, 'check' | 'install'>
   chooseFolder: () => Promise<string | null>
   /** Called with what the page shows. See setViewing. */
   onViewing: (key: string | null) => void
@@ -36,12 +38,19 @@ function isSize(value: unknown): value is TerminalSize {
 const refused = (detail: string) => ({ ok: false, detail }) as const
 
 /** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
-export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, settings, watcher, terminal, chooseFolder, onViewing, onResume }: Parts): void {
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, settings, watcher, terminal, updates, chooseFolder, onViewing, onResume }: Parts): void {
   const chosen = new Set<string>()
   const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
     && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
 
-  ipc.handle(CHANNELS.get, () => watcher.latest)
+  ipc.handle(CHANNELS.updateCheck, () => updates.check())
+  ipc.handle(CHANNELS.updateInstall, () => updates.install())
+
+  ipc.handle(CHANNELS.get, () => {
+    // Not at launch, because an alert during the question about an update could not open its session.
+    watcher.start()
+    return watcher.latest
+  })
 
   ipc.handle(CHANNELS.chooseFolder, async () => {
     const folder = await chooseFolder()

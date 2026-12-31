@@ -4,9 +4,9 @@ import type { Subagent, SubagentOutput } from './subagents'
 export type SessionState = 'working' | 'blocked' | 'done' | 'failed' | 'stopped' | 'unknown'
 
 export interface Session {
-  /** Unique per conversation. */
+  /** Unique per conversation, and in the list. */
   sessionId: string
-  /** Short id used by `claude attach`. Null for sessions started in a normal terminal. */
+  /** Short id used by `claude attach`. Null while the conversation is open in a normal terminal. */
   id: string | null
   name: string
   cwd: string
@@ -81,13 +81,23 @@ export const CHANNELS = {
   terminalResize: 'terminal:resize',
   terminalClose: 'terminal:close',
   terminalData: 'terminal:data',
-  terminalExit: 'terminal:exit'
+  terminalExit: 'terminal:exit',
+  updateCheck: 'update:check',
+  updateInstall: 'update:install',
+  updateProgress: 'update:progress'
 } as const
 
 /** Everything the page can ask the app to do. */
 export interface AgentManagerApi {
   /** The Windows build number, which decides how its terminals behave. */
   windowsBuild: number
+  /** The version of a newer release. Null if there is none, or if that cannot be found out quickly. */
+  checkForUpdate(): Promise<string | null>
+  /** Downloads and installs it, which closes the app. Answers only if that failed, or just before the app closes. */
+  installUpdate(): Promise<Result>
+  /** Called with percentages while it downloads. */
+  onUpdateProgress(listener: (percent: number) => void): () => void
+  /** Asking for the first time starts the reading of sessions. */
   getSnapshot(): Promise<Snapshot | null>
   onSnapshot(listener: (snapshot: Snapshot) => void): () => void
   /** Starts an idle background session. The folder must be one on the board or from chooseFolder. */

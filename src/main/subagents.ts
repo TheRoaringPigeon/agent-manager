@@ -4,12 +4,18 @@ import { join } from 'node:path'
 import type { Session } from '../shared/sessions'
 import type { Subagent, SubagentEntry, SubagentOutput } from '../shared/subagents'
 
-// Claude Code's own files, whose format may change without notice. Only this file knows about it:
+// Claude Code's own files, whose format may change without notice. Only this file knows about it.
+// `~/.claude` is the default place, and CLAUDE_CONFIG_DIR replaces it:
 //   ~/.claude/projects/<project>/<session id>.jsonl                           what the session did, its title, branch and model
 //   ~/.claude/projects/<project>/<session id>/subagents/agent-<id>.meta.json  what it is
 //   ~/.claude/projects/<project>/<session id>/subagents/agent-<id>.jsonl      what it did
 
-const PROJECTS = join(homedir(), '.claude', 'projects')
+/** Where Claude keeps transcripts. `claude` follows the same variable, so the app must look in the same place. */
+export function projectsFolder(env = process.env, home = homedir()): string {
+  return join(env.CLAUDE_CONFIG_DIR || join(home, '.claude'), 'projects')
+}
+
+const PROJECTS = projectsFolder()
 
 /** An interrupted subagent is never marked finished. Its commands can be silent for 10 minutes at most. */
 const SILENT_FOR = 15 * 60_000
