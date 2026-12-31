@@ -99,8 +99,10 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .session { width: calc(100vw - 32px); max-width: none; height: calc(100vh - 32px); max-height: none; overflow: hidden; }
 .session[open] { display: flex; flex-direction: column; }
 .session > header, .session footer { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
-.session > header { border-bottom: 1px solid var(--line); }
+/* As tall as with the choice of IDEs, so that the terminal keeps its size when that goes. */
+.session > header { min-height: 56px; border-bottom: 1px solid var(--line); }
 .session footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.session footer:has(> :empty) { padding: 0; border: 0; }
 .session h2 { min-width: 0; overflow: hidden; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
 .session .path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .session button, .chip { flex: none; }
