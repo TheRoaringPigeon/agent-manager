@@ -41,16 +41,17 @@ await checkRealClaude(async ({ page, api, claude }) => {
   // Resuming keeps the session and its conversation.
   await button('Resume').click()
   await view.getByText('remember the first message').first().waitFor()
-  await say(page, view, 'and the second message')
-  for (const end = Date.now() + 10_000; !api.heard().includes('and the second message') && Date.now() < end;) await page.waitForTimeout(100)
-  assert.match(api.heard(), /remember the first message[^]*and the second message/)
+  // One word, because Claude can lose a space that is typed while it starts. See docs/FINDINGS.md.
+  await say(page, view, 'second-message')
+  for (const end = Date.now() + 10_000; !api.heard().includes('second-message') && Date.now() < end;) await page.waitForTimeout(100)
+  assert.match(api.heard(), /remember the first message[^]*second-message/)
   assert.deepEqual([(await ask()).id, (await ask()).sessionId], [id, sessionId], 'it is the same session')
   // Issue #20.
   await keepsRunning('resumed')
 
   // Archiving hides it in the app only.
   await card.getByRole('button').click()
-  await view.getByText('and the second message').first().waitFor()
+  await view.getByText('second-message').first().waitFor()
   await stop()
   await button('Archive').click()
   await view.waitFor({ state: 'detached' })
