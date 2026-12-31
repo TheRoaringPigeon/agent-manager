@@ -5,8 +5,14 @@ on:
   push:
     branches:
       - main
+      - development
       # Until this branch has a pull request.
       - test/real-cli-spike
+  # Every night, the real CLI tests with the newest Claude, to notice an update that breaks the app.
+  schedule:
+    - cron: '17 5 * * *'
+  # The same, by hand.
+  workflow_dispatch:
 
 # This repo is public, and a pull request can change any code that runs here. So: no secrets, and read-only access.
 permissions:
@@ -14,11 +20,12 @@ permissions:
 
 # A newer push to a pull request makes the older run pointless.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -45,7 +52,7 @@ jobs:
     timeout-minutes: 15
     env:
       # Pinned, so that a new version of Claude cannot fail a pull request that has nothing to do with it.
-      CLAUDE_VERSION: 2.1.358
+      CLAUDE_VERSION: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2.1.358' || 'latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,5 +67,6 @@ jobs:
         run: |
           & ([scriptblock]::Create((Invoke-RestMethod https://claude.ai/install.ps1))) $env:CLAUDE_VERSION
           $installed = & "$HOME\.local\bin\claude.exe" --version
-          if ("$installed" -notlike "$env:CLAUDE_VERSION *") { throw "Expected $env:CLAUDE_VERSION, but got: $installed" }
+          Write-Output "Installed: $installed"
+          if ($env:CLAUDE_VERSION -ne 'latest' -and "$installed" -notlike "$env:CLAUDE_VERSION *") { throw "Expected $env:CLAUDE_VERSION, but got: $installed" }
       - run: npm run test:cli

@@ -66,7 +66,7 @@ Run `npm run typecheck`, `npm test` and `npm run test:window` before calling wor
 
 ## Checks on GitHub
 
-`.github/workflows/checks.yml` runs the checks on GitHub's own Windows runners, for every pull request and every push to `main`. The repo is public, so keep its workflows read-only and without secrets, and pin actions to a commit. The logs are public too.
+`.github/workflows/checks.yml` runs the checks on GitHub's own Windows runners, for every pull request and every push to `main` and `development`. That includes the real CLI tests, with a pinned Claude version. Every night those also run with the newest one, and GitHub emails the user if they fail: then Claude changed, not our code. The repo is public, so keep its workflows read-only and without secrets, and pin actions to a commit. The logs are public too.
 
 Only collaborators can open pull requests, and workflows by outside contributors need approval. Both are repo settings on GitHub.
 

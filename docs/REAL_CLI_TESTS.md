@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. **Paused on 2026-12-30 in phase 4**, because GitHub started no jobs that day. See "Where phase 4 stopped". The work is on branch `test/real-cli-spike`, with no pull request until the feature is finished. The #12 test failed once for an unknown reason, see "Watch for".
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. Phase 4 runs on GitHub since 2026-12-31. The work is on branch `test/real-cli-spike`, with no pull request until the feature is finished. The #12 test failed once for an unknown reason, see "Watch for".
 
 ## Goal
 
@@ -62,28 +62,23 @@ In `e2e-cli/`, run with `npm run test:cli`, so that `npm run test:window` stays 
 
 **Done when** they pass 10 times in a row on the user's computer, and fail when the behaviour they check is broken on purpose. Reached on 2026-12-30: all four tests passed in 10 runs in a row, about 40 seconds each.
 
+Added on 2026-12-31, `new.test.mjs`: the New badge, for a watched reply, unwatched work, a follow-up while the app is closed, restarts and a first start. It failed as it should with four faults put in on purpose.
+
 ## Phase 4: run on GitHub
 
 - [x] Decide the runner: GitHub's own Windows runners. See `docs/DECISIONS.md`
-- [ ] Workflow for every PR: typecheck, unit tests and window tests. This does not depend on the phases above and can be done first
-- [ ] Add the real CLI tests, with a pinned Claude version
-- [ ] Give the workflow read-only permissions and no secrets
+- [x] Workflow for every PR: typecheck, unit tests and window tests
+- [x] Add the real CLI tests, with a pinned Claude version. They are a job of their own, beside the other checks
+- [x] Give the workflow read-only permissions and no secrets
 - [ ] Require the checks before merging, and update `AGENTS.md` and the PR skills
 - [ ] Before merging, take `test/real-cli-spike` out of the workflow's `push` list. It is there only so that the workflow runs without a pull request
-- [ ] Nightly run with the newest Claude version. Decide how a failure reaches the user, such as a GitHub issue
+- [ ] Nightly run with the newest Claude version. It is written, but GitHub runs schedules only from the default branch, so it can be tried only after the merge: `gh workflow run checks.yml`. A failure reaches the user through GitHub's own email, so the workflow needs no right to write issues
 
-### Where phase 4 stopped
+### On GitHub
 
-`.github/workflows/checks.yml` is written, with typecheck, unit tests and window tests, read-only permissions and no secrets. **It has never run**, so nothing is known about how the tests behave on GitHub's machines. Every job stayed queued during an incident at GitHub, "Run start delays for Actions runners": https://stspg.io/8nth7qgx66br.
+Both jobs passed at the first try on 2026-12-31, each in under two minutes, with the tests running side by side.
 
-To continue:
-
-1. Bring `main` into the branch.
-2. Check that the incident is over, then look at `gh run list --branch test/real-cli-spike`. If the last run never started, `gh run rerun <id>` or a new push starts another.
-3. Fix what fails on GitHub, and only then tick the workflow above.
-4. Add the real CLI tests.
-
-**Watch for:** the tests keep the computer busy. On the user's, with 12 cores, three at once used all of them for about 14 seconds, up to half of that by Windows Defender. GitHub's runners are smaller, so the tests may have to run one at a time there.
+**Watch for:** the tests keep the computer busy. On the user's, with 12 cores, three at once used all of them for about 14 seconds, up to half of that by Windows Defender. On GitHub's smaller runners that caused no failures so far.
 
 `e2e-cli/path.test.mjs` failed once in 47 runs on 2026-12-30. The new session's terminal showed no prompt within 20 seconds, and the window did not give its text when asked, so the app may have been frozen. 35 more runs did not repeat it, nor did the 10 runs that ended phase 3. The helper now also reports whether the app's main process answers and what Claude lists, so read that first if it happens again.
 
@@ -94,10 +89,10 @@ Also two failures seen once on 2026-12-30 and never explained. `e2e/subagents.te
 Use the same setup to answer these, and turn the answers into tests where that is useful.
 
 - [x] #20: does a session resumed from the app keep running after its view is closed? Yes: 5 seconds later it was still the same process. `e2e-cli/lifecycle.test.mjs` checks this
-- [ ] #21: what do failed sessions, and terminal sessions waiting for input, report?
+- [x] #21, closed, see `docs/FINDINGS.md`: what do failed sessions, and terminal sessions waiting for input, report?
 - [ ] #22: what happens to an archived session once Claude deletes its conversation?
-- [ ] #25: can a session whose process ended mid-work stay listed as working?
-- [ ] #26: how long can a session take before it has a status?
+- [x] #25, closed, see `docs/FINDINGS.md`: can a session whose process ended mid-work stay listed as working?
+- [x] #26, closed, see `docs/FINDINGS.md`: how long can a session take before it has a status?
 - [ ] #31: can one wait cause more than one alert?
 
 ## What the documentation says
