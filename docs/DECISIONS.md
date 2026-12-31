@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-31: Updates are offered at launch, before the board
+The installed app looks for a newer GitHub release when it starts, and asks in its own window before anything else. Yes downloads it, closes the app and starts the new version. No opens the board, and the next launch asks again. The user chose this over installing on exit, because the app can end without a normal exit, and because no terminal can be open yet. Sessions are read only after the answer, since a notification clicked during the question could not open its session. The cost is that the board waits for the check: usually a moment, and at most 5 seconds. Also, no session alerts come until the user has answered the question, or the message that an install failed. The taskbar button flashes instead.
+
+The installer is not signed, so the updater checks only the hash that comes with the release. Whoever controls the GitHub account controls what gets installed. The helper that asks for administrator rights is left out of the app: installing for one user never needs it, and the updater would use it when an installer cannot start, which would hide the failure.
+
 ## 2026-12-31: One card per conversation
 Claude lists a finished background session again for each normal terminal that resumed it. The board shows only one of these: the background session while it runs, otherwise the terminal that needs the user most, and the background session again once the terminals have closed. `parse.ts` decides this, so badges, alerts and the archive never see a conversation twice. The cost is that the session cannot be opened here while a terminal has it, which also keeps two programs from continuing one conversation at once.
 
