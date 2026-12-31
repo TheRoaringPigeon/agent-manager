@@ -57,6 +57,12 @@ Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs`
 - `docs/DECISIONS.md`: add an entry for any choice that would be costly to reverse.
 - The table above: update it when files are added, moved or change purpose.
 
+## Working in parallel
+
+- Use one worktree and branch per task. Before starting, run `git worktree list` and `gh pr list` to see what is already being worked on.
+- `docs/CURRENT_TASK.md` exists only in the main checkout. In a worktree, keep your own copy for your task, and put anything that must outlive the worktree in the PR or an issue.
+- Do not run `npm run test:window` or `npm run test:cli` while another session is running them.
+
 ## Known problems
 
 They are tracked in GitHub Issues, not in the docs. Planned features stay in `docs/ROADMAP.md`.
