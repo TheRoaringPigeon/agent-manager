@@ -18,6 +18,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | How often sessions refresh | `src/main/watcher.ts`, delays in `src/main/index.ts` |
 | The window and its security settings | `src/main/index.ts` |
 | Handling and checking requests from the page | `src/main/actions.ts` |
+| Opening the window where it was closed | `src/main/windowPlace.ts` |
 | Finding IDEs and opening folders in them | `src/main/ides.ts` |
 | Remembering which sessions are archived | `src/main/archive.ts` |
 | Which finished sessions get the New badge | `src/main/results.ts` |
@@ -40,7 +41,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
 | Invented sessions, and stand-in terminal, IDEs and update (`npm run demo -- --update`), for the demo and window tests | `src/main/demo.ts` |
 
-Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. Tests with the real Claude CLI and a stand-in API are `e2e-cli/*.test.mjs`, run with `npm run test:cli`. Read the safety rules in `docs/REAL_CLI_TESTS.md` before changing them. To save screenshots, set `SCREENSHOTS` to a folder.
+Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. Tests with the real Claude CLI and a stand-in API are `e2e-cli/*.test.mjs`, run with `npm run test:cli`. Read the safety rules in `docs/REAL_CLI_TESTS.md` before changing them. Tests open the app with `--built-in-screen`, so that their windows stay on the laptop's own screen and not on the user's main monitor. Without such a screen they use the main one. To save screenshots, set `SCREENSHOTS` to a folder.
 
 `spikes/` holds throwaway experiments. Learn from them, but do not build on them.
 

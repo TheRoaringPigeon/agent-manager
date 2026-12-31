@@ -156,3 +156,12 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 - `gitBranch` was `HEAD` in some transcripts. The app takes it as no branch.
 - Messages that Claude Code writes itself, such as errors, have `<synthetic>` as their model.
 - Two listed sessions had no transcript at all, so nothing is known about their branch or model.
+
+## What remembering the window's place found (Electron 45.8.2, Windows 11, 2026-12-31)
+
+Tried with a main monitor at 100% and a second one at 125%.
+
+- Electron's own `windowStatePersistence` does not work on the scaled monitor: the window opened a quarter larger at every start. It also forgot that a window was maximized if it was closed while minimized. So `src/main/windowPlace.ts` does it instead. Try Electron's again after an upgrade, because it is marked experimental.
+- `setBounds` gives a wrong size when it moves a window to a monitor with another scale. Calling it a second time corrects that.
+- On the scaled monitor, sizes come back 1 or 2 pixels larger than they were set. Saving them at every start makes the window grow.
+- `isMaximized()` is false while a maximized window is minimized, and no `unmaximize` event comes. `getNormalBounds()` stays right.

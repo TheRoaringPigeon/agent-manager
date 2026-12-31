@@ -1,27 +1,20 @@
 // The installed app and the one run from source are open at once, and each keeps its own data.
 // Both use an empty home folder and cannot find Claude, so no real session is read.
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import electronPath from 'electron'
-import { _electron } from 'playwright-core'
+import { homeWithoutClaude, launchApp } from './launch.mjs'
 
 const packaged = process.env.PACKAGED_APP
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'))
 
 test('the installed app and the source version run side by side', { skip: !packaged && 'needs the packaged app' }, async () => {
-  const home = mkdtempSync(join(tmpdir(), 'agent-manager-home-'))
-  const roaming = join(home, 'AppData', 'Roaming')
-  mkdirSync(roaming, { recursive: true })
-  mkdirSync(join(home, 'AppData', 'Local'))
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PATH'))
-  Object.assign(env, { USERPROFILE: home, PATH: join(process.env.SYSTEMROOT, 'System32') })
+  const { home, roaming, env } = homeWithoutClaude()
   const apps = []
   try {
-    for (const [options, name] of [[{ executablePath: packaged }, 'agent-manager'], [{ executablePath: electronPath, args: ['.'] }, 'agent-manager-dev']]) {
-      const app = await _electron.launch({ ...options, env })
+    for (const [executable, name] of [[packaged, 'agent-manager'], [null, 'agent-manager-dev']]) {
+      const app = await launchApp({ executable, env })
       apps.push(app)
       const page = await app.firstWindow()
       await page.getByText('Claude Code was not found').waitFor({ timeout: 10_000 })
