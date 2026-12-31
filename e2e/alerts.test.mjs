@@ -102,11 +102,13 @@ await checkWindow(async ({ app, page, shot }) => {
 
   // In the background even the open session causes one, and the taskbar button flashes.
   await setFocused(false)
+  await app.evaluate(() => { globalThis.flashes = [] })
   await ask('Chart daily rainfall')
   await view.getByText('Asked you a question').waitFor()
   await page.waitForTimeout(300)
   assert.equal((await shown()).length, 3)
-  assert.equal(await app.evaluate(() => globalThis.flashes.at(-1)), true)
+  // Not the last one: Windows can give this window the focus when another test's window closes, which turns it off again.
+  assert.ok((await app.evaluate(() => globalThis.flashes)).includes(true), 'the taskbar button flashes')
   // Coming back to the open session shows what it asked. The one about the session not opened stays.
   await closedAre(0)
   await setFocused(true)

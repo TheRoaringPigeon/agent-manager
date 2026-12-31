@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nested } from '../shared/subagents'
-import { lastActive, lastReply, parseTranscript, readDetails, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, lastReply, parseTranscript, projectsFolder, readDetails, readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 let projects: string
 let folder: string
@@ -28,6 +28,12 @@ beforeEach(() => {
   mkdirSync(folder, { recursive: true })
 })
 afterEach(() => rmSync(projects, { recursive: true, force: true }))
+
+it('looks for transcripts where Claude keeps them', () => {
+  expect(projectsFolder({}, 'home')).toBe(join('home', '.claude', 'projects'))
+  expect(projectsFolder({ CLAUDE_CONFIG_DIR: '' }, 'home')).toBe(join('home', '.claude', 'projects'))
+  expect(projectsFolder({ CLAUDE_CONFIG_DIR: 'elsewhere' }, 'home')).toBe(join('elsewhere', 'projects'))
+})
 
 it('knows when a session last wrote to its transcript', async () => {
   expect(await lastActive('s-1', projects)).toBeNull()

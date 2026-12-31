@@ -28,7 +28,8 @@ const variant = demo ? 'demo' : app.isPackaged ? null : 'dev'
 // So that the demo, and running from source, do not change what the installed app remembers. The lock
 // that allows only one window is in this folder too, so the installed app can run beside the others.
 if (demo) app.setPath('userData', join(app.getPath('temp'), 'agent-manager-demo'))
-else if (variant) app.setPath('userData', join(app.getPath('appData'), `agent-manager-${variant}`))
+// The tests with the real Claude choose a folder of their own.
+else if (variant && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', join(app.getPath('appData'), `agent-manager-${variant}`))
 // Windows needs this for notifications, and shows it as their sender. It cannot contain spaces.
 // The installed app's must match electron-builder.yml.
 app.setAppUserModelId(variant ? `agent-manager.${variant}` : 'agent-manager')

@@ -14,6 +14,7 @@
     "test": "vitest run --dir src",
     "demo": "electron-vite preview -- --demo",
     "test:window": "electron-vite build && node --test \"e2e/*.test.mjs\"",
+    "test:cli": "electron-vite build && node --test \"e2e-cli/*.test.mjs\"",
     "dist": "electron-vite build && electron-builder --win --publish never",
     "test:packaged": "node e2e/packaged.mjs"
   },
