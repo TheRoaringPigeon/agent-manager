@@ -21,6 +21,7 @@ The real `claude.exe` in its own config folder, against a stand-in API.
 - A session that starts in a normal terminal is listed for 0.5 to 0.8 seconds with neither `id`, `state` nor `status`. The app leaves it out until it has one.
 - `state: working` with `status: idle` does not mean interrupted. A session is also listed that way for the whole time it waits for a wakeup it scheduled, which can be minutes, and for about 0.1 seconds as it starts.
 - What tells an interrupted session apart is its transcript. Its last `user` or `assistant` entry is then a `user` one whose text starts with `[Request interrupted by user`, in a list of blocks. Only bookkeeping lines follow, also after a stop and resume, until the next message. Pressing Escape at a permission prompt gives the same. Escape before Claude's first reply takes the message back instead, and the session is listed as before it.
+- With `cleanupPeriodDays` set to 1, Claude deleted older transcripts about 10 minutes after an interactive `claude` was opened and left open. The sessions stayed listed with the same ids. `claude attach` then opened an empty conversation, and **sent the first prompt again** if the session had been started with one. One started without a prompt sent nothing.
 
 ## What typing right after a resume found (Claude Code 2.1.358, Windows)
 
@@ -78,7 +79,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 - A finished background session that was resumed in two normal terminals was listed three times with the same `sessionId`: the background one, still `state: done` with its `id`, and one `kind: interactive` entry for each terminal, with its own `pid` and `status` but no `id`. The background one said `done` all the time, also while a terminal was replying or waiting. A terminal's entry had no `status` for about 0.2 seconds after it appeared, and was gone within 3 seconds of closing the terminal.
 - The transcript's last `assistant` entry kept its id when the session was attached to, stopped and resumed without a message, and changed with a new reply. The file's time also changes when a session is stopped or resumed, so it does not tell whether there is a new reply.
 - The last write after `claude stop` came within 0.1 seconds.
-- A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Claude's own cleanup was not seen: making the transcript 60 days old and running `claude -p` did not remove it.
+- A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Making the transcript 60 days old and running `claude -p` did not remove it, but Claude's own cleanup does the same, see "What settling the open issues found".
 
 ## What alerts found (Windows 11, Electron 45)
 

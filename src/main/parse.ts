@@ -77,8 +77,8 @@ function onePerConversation(sessions: ListedSession[]): ListedSession[] {
 }
 
 /**
- * Reads the output of `claude agents --json --all`, which leaves out subagents, branches and models. Gives each
- * conversation once. Throws if it is not a JSON list.
+ * Reads the output of `claude agents --json --all`, which leaves out subagents, branches, models and whether there is
+ * a conversation. Gives each conversation once. Throws if it is not a JSON list.
  */
 export function parseSessions(output: string, now = Date.now()): ListedSession[] {
   const list: unknown = JSON.parse(output)
@@ -103,6 +103,7 @@ export function parseSessions(output: string, now = Date.now()): ListedSession[]
       startedAt: startOf(raw),
       branch: null,
       model: null,
+      hasConversation: true,
       subagents: []
     }]
   }))

@@ -54,7 +54,10 @@ async function readSessions(): Promise<Snapshot> {
     const sessions = parseSessions(await runClaude(claude.path, ['agents', '--json', '--all']))
     return { ok: true, sessions: await Promise.all(sessions.map(async (listed) => {
       const { idle, ...s } = listed
-      return { ...s, ...await readDetails(s.sessionId), state: await stateOf(listed), name: await nameOf(s), subagents: await readSubagents(s) }
+      return {
+        ...s, ...await readDetails(s.sessionId), state: await stateOf(listed), name: await nameOf(s),
+        hasConversation: await lastActive(s.sessionId) !== null, subagents: await readSubagents(s)
+      }
     })) }
   } catch (error) {
     return { ok: false, error: 'list-failed', detail: failureDetail(error) }

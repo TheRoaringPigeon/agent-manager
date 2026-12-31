@@ -82,8 +82,14 @@ const transcripts = new Map<string, string>()
  */
 async function findTranscript(sessionId: string, projects: string): Promise<{ path: string; size: number; mtimeMs: number } | null> {
   const key = join(projects, sessionId)
-  const path = transcripts.get(key) ?? await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
-  const found = path ? await stat(path).catch(() => null) : null
+  const statOf = (path: string | null | undefined) => (path ? stat(path).catch(() => null) : null)
+  let path: string | null | undefined = transcripts.get(key)
+  let found = await statOf(path)
+  if (!found) {
+    // Not found yet, or moved.
+    path = await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
+    found = await statOf(path)
+  }
   if (!path || !found) {
     transcripts.delete(key)
     return null

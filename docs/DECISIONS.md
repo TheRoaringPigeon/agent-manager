@@ -74,7 +74,7 @@ How it behaves, as the user decided:
 - There is no confirmation. After archiving, the board shows "Archived" with Undo. It stays until it is dismissed or the user does something else, and never expires by itself.
 - An archived session that starts running again, such as from a terminal, returns to the board by itself, so nothing runs unseen. So does one that ran and stopped again between two reads or while the app was closed. Claude's list does not show that, so `archive.json` keeps when each session was archived, and the app compares that with the session's transcript at every read. The first 10 seconds after archiving do not count, because Claude may still be writing its last lines.
 
-Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. What an archived session does then has not been seen.
+Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. It still lists the session, so an archived one stays archived, and Restore works. Resuming it opens an empty conversation and can run its first prompt again, so the app then warns and calls the button "Start again". It is not disabled, because a session that never got a message looks the same.
 
 ## 2026-12-29: Electron, TypeScript and React
 Running real Claude terminals in a Windows window is the hardest part, and VS Code's terminal uses the same pieces (xterm.js and node-pty). Python with pywebview was considered, but adds a second language and a local web server. Docker does not fit, because the app must launch Claude on Windows and reach local folders.

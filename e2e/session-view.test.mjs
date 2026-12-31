@@ -123,6 +123,24 @@ await checkWindow(async ({ app, page, shot }) => {
   await view.waitFor({ state: 'detached' })
   await listedAs(false)
 
+  // Claude deletes old conversations and still lists their sessions. Resuming one can run its first prompt again.
+  const listedWith = (more) => show({ ok: true, sessions: sessions.map((s) => (s.sessionId === 'demo-3' ? { ...s, live: false, ...more } : s)) })
+  await open('Fix the broken image upload')
+  await status.getByText('This session is not running. Its conversation is kept.').waitFor()
+  await button('Resume').waitFor()
+  await listedWith({ hasConversation: false })
+  await status.getByText('Claude has no saved conversation for this session.').waitFor()
+  assert.equal(await button('Resume').count(), 0)
+  await shot('no-conversation')
+  await button('Start again').click()
+  await terminalShows('Demo terminal for 00000003')
+  // While it runs, there is nothing to start again.
+  await listedWith({ hasConversation: false, live: true })
+  await exit()
+  await button('Reconnect').waitFor()
+  await button('Close').click()
+  await listedAs(false)
+
   // A new session that is not listed yet counts as running.
   await page.locator('.board > header').getByRole('button', { name: 'New session' }).click()
   await page.locator('dialog.new-session').getByRole('button', { name: 'recipe-box' }).click()

@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -43,6 +43,12 @@ it('knows when a session last wrote to its transcript', async () => {
   // Found at the first read after it appears.
   expect(await lastActive('s-1', projects)).toBe(1_000_000)
   utimesSync(path, 2_000, 2_000)
+  expect(await lastActive('s-1', projects)).toBe(2_000_000)
+  // Not even one read may take a transcript that was moved for a deleted one.
+  const moved = join(projects, 'other-project', 's-1.jsonl')
+  renameSync(path, moved)
+  expect(await lastActive('s-1', projects)).toBe(2_000_000)
+  renameSync(moved, path)
   expect(await lastActive('s-1', projects)).toBe(2_000_000)
   rmSync(path)
   expect(await lastActive('s-1', projects)).toBeNull()
