@@ -40,6 +40,29 @@ it('lists what is installed, for one user or for everyone, with VS Code first', 
   expect(installedIdes.list()).toEqual([{ id: 'vscode', name: 'VS Code' }, { id: 'cursor', name: 'Cursor' }])
 })
 
+it.each(['Devin\\Devin.exe', 'Windsurf\\Devin.exe', 'Windsurf\\Windsurf.exe'])('finds Devin, which was called Windsurf, at %s', async (file) => {
+  const exe = install('local', 'Programs', file)
+  expect(installedIdes.list()).toEqual([{ id: 'windsurf', name: 'Devin (Windsurf)' }])
+  reports('spawn')
+  expect(await installedIdes.open('windsurf', root)).toEqual({ ok: true })
+  expect(spawn).toHaveBeenCalledExactlyOnceWith(exe, [root], expect.anything())
+})
+
+it('does not take the Devin command line program for the IDE', () => {
+  install('local', 'devin', 'cli', 'bin', 'devin.exe')
+  expect(installedIdes.list()).toEqual([])
+})
+
+it('lists an IDE once if both its old and new program are there, and opens the new one', async () => {
+  // For one user and for everyone: the new program counts for more than the place.
+  install('local', 'Programs', 'Windsurf', 'Windsurf.exe')
+  const exe = install('all users', 'Devin', 'Devin.exe')
+  expect(installedIdes.list()).toEqual([{ id: 'windsurf', name: 'Devin (Windsurf)' }])
+  reports('spawn')
+  expect(await installedIdes.open('windsurf', root)).toEqual({ ok: true })
+  expect(spawn).toHaveBeenCalledExactlyOnceWith(exe, [root], expect.anything())
+})
+
 it('opens the folder without a shell, and without the variables of another IDE', async () => {
   const exe = install('local', 'Programs', 'Microsoft VS Code', 'Code.exe')
   vi.stubEnv('ELECTRON_RUN_AS_NODE', '1')

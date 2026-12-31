@@ -133,7 +133,9 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 ## What the IDE step found
 
 - electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. It also sets `ELECTRON_EXEC_PATH`, which makes another electron-vite project run this project's Electron. npm puts `node_modules/.bin` of this project and of every folder above it first on PATH, and describes the project in `npm_` variables. If the user chose no editor, it sets `EDITOR` to Notepad. `src/main/environment.ts` removes all of these at startup.
-- Only VS Code was tested for real. Cursor, Windsurf and VS Code Insiders are listed too, but were not installed here.
+- Only VS Code was tested for real. Cursor, Devin (Windsurf) and VS Code Insiders are listed too, but were not installed here.
+- Windsurf was renamed Devin Desktop on 2 June 2026, as an ordinary update, and its program on Windows is now `Devin.exe`. [Its maker says so](https://docs.devin.ai/desktop/devin-desktop-faq), but not in which folder it is. The app looks in `Devin` for new installs and in `Windsurf` for updated ones. Both are guesses.
+- The separate Devin command line program is also called `devin.exe`, in `%LOCALAPPDATA%\devin\cli\bin`. It is not the IDE, so the app must not look for that name alone.
 
 ## What trying archive commands found (Claude Code 2.1.358, Windows)
 
