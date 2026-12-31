@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-31: Features go into `development`, releases come from `main`
+Feature branches start from `development` and are merged back into it. It is merged into `main` only once it is thoroughly tested, and releases are built from `main` by GitHub Actions. The user chose this because the installed app will offer each release as an update, so what reaches `main` must be safe to install. The costs are one more merge for each release, and that a fix reaches installed apps only with the next one.
+
 ## 2026-12-30: Session details are a strip, not a side panel
 Branch, model, folder and the IDE button are in a row under an open session's header, and only subagents have a panel. The user chose this over one panel for both, and over a rail of icons that opens one at a time. The details are always in view, at the cost of two or three terminal lines. Long values are cut off, with the whole text in a tooltip.
 

@@ -12,10 +12,11 @@ Commit format and branch names are in `AGENTS.md`, under "Commits and pull reque
 ## 1. Prepare the branch
 
 - Run `gh auth status`. If `gh` is missing or signed out, ask the user to fix that. Do not look for a token yourself.
-- Never work on `main`. If the change is there, move it to a new branch.
+- Never work on `development` or `main`. If the change is there, move it to a new branch.
 - Look at `git status` and at every commit the PR would contain. One PR holds one change. If it holds several, suggest a split.
 - Commit only what belongs to the change. Tell the user about anything left over.
-- The base is `main`, unless the branch builds on another PR that is still open. Then the base is that PR's branch.
+- The base is `development`, unless the branch builds on another PR that is still open. Then the base is that PR's branch.
+- Only `development` itself goes into `main`, when the user asks to release. Open that PR with `--base main --head development`.
 
 ## 2. Check
 
@@ -56,5 +57,5 @@ Permission covers the PRs the user named, and no others.
 
 1. Check that the PR has no conflicts, failing checks or unresolved comments. If it has, tell the user instead of merging.
 2. Merge with a merge commit: `gh pr merge <number> --merge`. Do not delete the branch yet.
-3. If another PR uses this branch as its base, point that one at `main` first: `gh pr edit <number> --base main`. Deleting its base branch could close it.
-4. Update local `main`, then delete the merged branch on GitHub and locally (`git branch -d`, never `-D`).
+3. If another PR uses this branch as its base, point that one at `development` first: `gh pr edit <number> --base development`. Deleting its base branch could close it.
+4. Update local `development`, then delete the merged branch on GitHub and locally (`git branch -d`, never `-D`). Never delete `development`, also after merging it into `main`: then only update local `main`.
