@@ -2,11 +2,35 @@
 
 A Windows desktop app for watching and controlling all your Claude Code sessions from one window.
 
-**Status:** early. The live board works, you can open, start, stop and resume sessions, watch their subagents, open their folders in your IDE, and get a notification when one needs you.
+**Status:** early, but usable every day. Expect changes from one version to the next.
 
-## Run it
+## What it does
 
-Needs Windows, Node.js and the native Claude Code install (`claude.exe`).
+- Shows every session on a board, grouped by project folder: Running, Needs you, Done.
+- Opens a session's real Claude terminal with a click, so you can type into it.
+- Shows the subagents working under each session, and what they have done.
+- Starts, stops, resumes and archives sessions.
+- Notifies you when a session needs you, and marks finished work you have not opened yet.
+- Opens a session's folder in your IDE.
+
+Sessions keep running when you close the app.
+
+## Install it
+
+You need 64-bit Windows and the native Claude Code install (`claude.exe`).
+
+1. Download `agent-manager-setup-<version>.exe` from the [latest release](https://github.com/TheRoaringPigeon/agent-manager/releases/latest).
+2. Run it. It needs no administrator rights, and opens the app when it is done.
+
+**Windows may warn you.** The installer is not signed, so Windows may say "Windows protected your PC". If you downloaded it from the link above, choose **More info**, then **Run anyway**.
+
+**Updates.** When the app starts, it asks GitHub whether there is a newer release. If there is, it offers to install it. Nothing is downloaded or installed unless you say yes.
+
+**Uninstalling.** Use Windows Settings. Your Claude sessions are not touched. The app's own settings stay in `%APPDATA%\agent-manager`, and copies of its installer in `%LOCALAPPDATA%\agent-manager-updater`. You can delete both folders.
+
+## Run it from source
+
+You also need Node.js.
 
     npm install
     npm start
@@ -21,13 +45,6 @@ Other commands:
 - `npm run test:packaged`: check the packaged app
 
 Running from source keeps its own archive and settings, in `%APPDATA%\agent-manager-dev`, so it can be open beside the installed app.
-
-## What it will do
-
-- Show every session on a board, grouped by project folder: Running, Needs you, Done.
-- Open a session's real Claude terminal with a click, and type into it.
-- Show the subagents working under each session.
-- Start, stop, resume and archive sessions.
 
 ## Built with
 
