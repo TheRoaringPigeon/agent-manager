@@ -6,7 +6,7 @@ import { parseStartedId } from './parse'
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 
 const listed: Session = {
-  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, archived: false, isNew: false, waitingFor: null, startedAt: null,
+  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, archived: false, isNew: false, waitingFor: null, startedAt: null, branch: null, model: null,
   subagents: [{ id: 'a1', parentId: null, type: 'Explore', description: 'd', state: 'working' }]
 }
 // The latest read failed, but folders from the last good one still count.

@@ -15,8 +15,8 @@ vi.mock('node:child_process', () => ({
   })
 }))
 
-const { readSubagents, readTitle } = vi.hoisted(() => ({ readSubagents: vi.fn(), readTitle: vi.fn() }))
-vi.mock('./subagents', () => ({ readSubagents, readTitle, readSubagentOutput: vi.fn(), lastActive: vi.fn(), lastReply: vi.fn() }))
+const { readDetails, readSubagents, readTitle } = vi.hoisted(() => ({ readDetails: vi.fn(), readSubagents: vi.fn(), readTitle: vi.fn() }))
+vi.mock('./subagents', () => ({ readDetails, readSubagents, readTitle, readSubagentOutput: vi.fn(), lastActive: vi.fn(), lastReply: vi.fn() }))
 
 const base = { sessionId: 's', cwd: 'C:\\dev\\app', name: 'n' }
 const stateOf = (raw: object) => parseSessions(JSON.stringify([{ ...base, ...raw }]))[0]?.state
@@ -45,14 +45,14 @@ describe('parseSessions', () => {
       status: 'waiting', state: 'blocked', waitingFor: 'permission prompt'
     }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: 'abc12345', state: 'blocked', live: true, archived: false, isNew: false, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, subagents: []
+      ...base, id: 'abc12345', state: 'blocked', live: true, archived: false, isNew: false, waitingFor: 'permission prompt', startedAt: 1_700_000_000_000, branch: null, model: null, subagents: []
     }])
   })
 
   it('reads a terminal session, which has no id', () => {
     const raw = { ...base, kind: 'interactive', startedAt: 1_700_000_000_000, status: 'busy' }
     expect(parseSessions(JSON.stringify([raw]))).toEqual([{
-      ...base, id: null, state: 'working', live: true, archived: false, isNew: false, waitingFor: null, startedAt: 1_700_000_000_000, subagents: []
+      ...base, id: null, state: 'working', live: true, archived: false, isNew: false, waitingFor: null, startedAt: 1_700_000_000_000, branch: null, model: null, subagents: []
     }])
   })
 
@@ -127,13 +127,17 @@ describe('claudeBackend', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('lists sessions with the subagents of each', async () => {
+  it('lists sessions with the subagents, branch and model of each', async () => {
     const subagent = { id: 'a', parentId: null, type: 'Explore', description: 'Look', state: 'working' }
     readSubagents.mockImplementation(async ({ sessionId }) => (sessionId === 'with' ? [subagent] : []))
+    readDetails.mockImplementation(async (sessionId) => (sessionId === 'with' ? { branch: 'main', model: 'claude-opus-5-6' } : { branch: null, model: null }))
     execFile.mockResolvedValue({ stdout: JSON.stringify([{ ...base, sessionId: 'with' }, { ...base, sessionId: 'without' }]) })
     expect(await claudeBackend.readSessions()).toMatchObject({
       ok: true,
-      sessions: [{ sessionId: 'with', subagents: [subagent] }, { sessionId: 'without', subagents: [] }]
+      sessions: [
+        { sessionId: 'with', branch: 'main', model: 'claude-opus-5-6', subagents: [subagent] },
+        { sessionId: 'without', branch: null, model: null, subagents: [] }
+      ]
     })
     expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['agents', '--json', '--all'], expect.anything())
   })

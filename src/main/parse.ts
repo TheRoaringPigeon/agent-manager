@@ -41,7 +41,7 @@ const startOf = (raw: Record<string, unknown>) => (typeof raw.startedAt === 'num
 const isLive = (raw: Record<string, unknown>, now: number) =>
   text(raw.status) !== null || (!ENDED.includes(stateOf(raw)) && now - (startOf(raw) ?? 0) < STARTING)
 
-/** Reads the output of `claude agents --json --all`, which leaves out subagents. Throws if it is not a JSON list. */
+/** Reads the output of `claude agents --json --all`, which leaves out subagents, branches and models. Throws if it is not a JSON list. */
 export function parseSessions(output: string, now = Date.now()): Session[] {
   const list: unknown = JSON.parse(output)
   if (!Array.isArray(list)) throw new Error('Expected a list of sessions')
@@ -62,6 +62,8 @@ export function parseSessions(output: string, now = Date.now()): Session[] {
       isNew: false,
       waitingFor: text(raw.waitingFor),
       startedAt: startOf(raw),
+      branch: null,
+      model: null,
       subagents: []
     }]
   })

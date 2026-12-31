@@ -8,13 +8,13 @@ Read `docs/CURRENT_TASK.md` first, if it is there, then `docs/ROADMAP.md`. Testi
 
 ## Where things are
 
-Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its output into sessions, `subagents.ts` adds each one's subagents, `watcher.ts` repeats that on a timer, `index.ts` sends changes through the preload script, and React draws the board. The page asks for things through `actions.ts`, which checks every request.
+Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its output into sessions, `subagents.ts` adds each one's subagents, branch and model, `watcher.ts` repeats that on a timer, `index.ts` sends changes through the preload script, and React draws the board. The page asks for things through `actions.ts`, which checks every request.
 
 | To change | Look in |
 |---|---|
 | Finding and running `claude.exe`: list, attach, start, stop | `src/main/claude.ts` |
 | Reading Claude's output | `src/main/parse.ts` |
-| Reading subagents, transcripts and session titles | `src/main/subagents.ts`, types and nesting in `src/shared/subagents.ts` |
+| Reading subagents, transcripts, session titles, branches and models | `src/main/subagents.ts`, types and nesting in `src/shared/subagents.ts` |
 | How often sessions refresh | `src/main/watcher.ts`, delays in `src/main/index.ts` |
 | The window and its security settings | `src/main/index.ts` |
 | Handling and checking requests from the page | `src/main/actions.ts` |
@@ -30,7 +30,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Session states and shared types | `src/shared/sessions.ts` |
 | Board columns | `src/shared/columns.ts` |
 | Grouping by folder | `src/shared/workspaces.ts` |
-| Words for what a session is doing | `src/shared/labels.ts` |
+| Words for what a session is doing, and model names | `src/shared/labels.ts` |
 | Naming an open session | `src/shared/viewKey.ts` |
 | What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`) |
 | Content Security Policy | `electron.vite.config.ts` |

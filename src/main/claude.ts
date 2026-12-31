@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import type { Backend, Command } from './backend'
 import type { Result, Session, Snapshot, StartResult } from '../shared/sessions'
 import { parseSessions, parseStartedId, UNTITLED } from './parse'
-import { lastActive, lastReply, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, lastReply, readDetails, readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 const run = promisify(execFile)
 const TIMEOUT = 15_000
@@ -48,7 +48,9 @@ async function readSessions(): Promise<Snapshot> {
   if ('error' in claude) return { ok: false, ...claude }
   try {
     const sessions = parseSessions(await runClaude(claude.path, ['agents', '--json', '--all']))
-    return { ok: true, sessions: await Promise.all(sessions.map(async (s) => ({ ...s, name: await nameOf(s), subagents: await readSubagents(s) }))) }
+    return { ok: true, sessions: await Promise.all(sessions.map(async (s) => (
+      { ...s, ...await readDetails(s.sessionId), name: await nameOf(s), subagents: await readSubagents(s) }
+    ))) }
   } catch (error) {
     return { ok: false, error: 'list-failed', detail: failureDetail(error) }
   }

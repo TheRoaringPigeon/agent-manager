@@ -18,6 +18,8 @@ await checkWindow(async ({ app, page, shot }) => {
   const left = (name) => list.getByRole('button', { name }).evaluate((e) => e.getBoundingClientRect().left)
   assert.ok(await left('Check how other inputs') > await left('Build the search box'), 'nested under the one that started it')
   await list.getByText('Stopped early').waitFor()
+  assert.deepEqual(await view.locator('.strip dd').allTextContents(), ['feat/recipe-search', 'Opus 5.6', 'C:\\dev\\recipe-box'])
+  assert.ok(await view.locator('.strip dd').evaluateAll((all) => all.every((e) => e.scrollWidth <= e.clientWidth)), 'nothing is cut off')
 
   // A finished one: its task, tools and report. The terminal behind keeps its size.
   const terminalSize = () => view.locator('.terminal-box').evaluate((e) => [e.clientWidth, e.clientHeight])
@@ -93,4 +95,58 @@ await checkWindow(async ({ app, page, shot }) => {
   await list.getByRole('button', { name: 'List every log file' }).click()
   await output.locator('.report').waitFor()
   await shot('subagent-elsewhere')
+  await view.getByRole('button', { name: 'Close' }).click()
+
+  // In the smallest window the list is hidden, and opens over the terminal without resizing it.
+  await setSize(720, 420)
+  await page.getByRole('button', { name: 'Add search to the recipe list' }).click()
+  await view.locator('.xterm-rows').getByText('Demo terminal for 00000001').first().waitFor()
+  assert.equal(await list.count(), 0)
+  const small = await terminalSize()
+  assert.ok(small[0] > 640, `the terminal has the whole width, not ${small[0]}`)
+  await shot('subagents-narrow')
+  const show = view.getByRole('button', { name: 'Subagents 4' })
+  await show.click()
+  await list.locator('button:focus').waitFor()
+  assert.deepEqual(await terminalSize(), small)
+  await shot('subagents-narrow-open')
+
+  // Escape closes only the list. So does a click beside it, and choosing a subagent.
+  await page.keyboard.press('Escape')
+  await list.waitFor({ state: 'detached' })
+  assert.ok(await show.evaluate((e) => e === document.activeElement), 'focus goes back to the button')
+  await show.click()
+  await view.locator('.terminal-area').click({ position: { x: 20, y: 60 } })
+  await list.waitFor({ state: 'detached' })
+  await show.click()
+  await list.getByRole('button', { name: 'Find where recipes are loaded' }).click()
+  await output.locator('.report').waitFor()
+  await list.waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await output.waitFor({ state: 'detached' })
+
+  // Going back to the terminal by key closes it too, because Escape then goes to Claude.
+  await show.click()
+  await list.locator('button:focus').waitFor()
+  await page.keyboard.press('Shift+Tab')
+  await list.waitFor({ state: 'detached' })
+  assert.ok(await page.evaluate(() => document.activeElement.classList.contains('xterm-helper-textarea')), 'focus is in the terminal')
+
+  // It does not cover Resume after Stop.
+  await show.click()
+  await list.waitFor()
+  await view.getByRole('button', { name: 'Stop session' }).click()
+  await list.waitFor({ state: 'detached' })
+  await resume.click()
+  await view.getByRole('button', { name: 'Stop session' }).waitFor()
+  await view.locator('.xterm-rows').getByText('Demo terminal for 00000001').first().waitFor()
+
+  // In a wide window it is back beside the terminal. Hidden there, it stays hidden.
+  await setSize(1200, 760)
+  await view.getByRole('button', { name: 'Hide subagents' }).click()
+  await list.waitFor({ state: 'detached' })
+  await page.reload()
+  await show.click()
+  await list.waitFor()
+  assert.equal(await page.evaluate(() => localStorage.getItem('subagents-hidden')), null)
 })

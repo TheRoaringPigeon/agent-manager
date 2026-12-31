@@ -98,3 +98,10 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 - A session started without a prompt gets its title in the transcript during the first reply, as an `ai-title` line. In the one session looked at, `claude agents` had a `name` only from the second message. The app uses the title until then.
 - The later name can be worded slightly differently from the title.
 - A session that never got a message has neither, nor a transcript, so it stays "Untitled session".
+
+## What the details strip found (Claude Code on Windows, 2026-12-30)
+
+- Lines in a session's transcript have a `gitBranch`, and replies have the model's id in `message.model`. After `git checkout -b` inside a session, the lines that followed had the new branch.
+- `gitBranch` was `HEAD` in some transcripts. The app takes it as no branch.
+- Messages that Claude Code writes itself, such as errors, have `<synthetic>` as their model.
+- Two listed sessions had no transcript at all, so nothing is known about their branch or model.

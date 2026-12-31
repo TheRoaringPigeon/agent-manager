@@ -19,6 +19,8 @@ const session = (n: number, folder: string, name: string, rest: Partial<Session>
   isNew: false,
   waitingFor: null,
   startedAt: startedAt - n * 17 * 60_000,
+  branch: 'main',
+  model: 'claude-opus-5-6',
   subagents: [],
   ...rest
 })
@@ -29,6 +31,7 @@ const subagent = (id: string, type: string, description: string, state: Subagent
 let sessions: Session[] = [
   session(1, 'recipe-box', 'Add search to the recipe list', {
     state: 'working',
+    branch: 'feat/recipe-search',
     subagents: [
       subagent('a1', 'Explore', 'Find where recipes are loaded', 'finished'),
       subagent('a2', 'general-purpose', 'Build the search box', 'working'),
@@ -37,13 +40,13 @@ let sessions: Session[] = [
     ]
   }),
   session(2, 'recipe-box', 'Choose a database', { state: 'blocked', waitingFor: 'input needed' }),
-  session(3, 'recipe-box', 'Fix the broken image upload on large photos taken with a phone', {}),
+  session(3, 'recipe-box', 'Fix the broken image upload on large photos taken with a phone', { branch: 'fix/128-image-upload-fails-on-large-photos-taken-with-a-phone' }),
   session(4, 'weather-station', 'Read the humidity sensor', { state: 'blocked', waitingFor: 'permission prompt' }),
   session(5, 'weather-station', 'Chart daily rainfall', { state: 'failed' }),
   session(6, 'Weather-Station', 'Explain the logging setup', {
     state: 'working', id: null, subagents: [subagent('b1', 'Explore', 'List every log file', 'finished')]
   }),
-  session(7, 'notes', 'Tidy up old notes', { state: 'stopped', live: false }),
+  session(7, 'notes', 'Tidy up old notes', { state: 'stopped', live: false, branch: null, model: 'claude-haiku-5-5' }),
   session(8, 'notes', 'Session with a state we do not know', { state: 'unknown' })
 ]
 
@@ -143,7 +146,7 @@ export const demoBackend: Backend = {
     if (cwd === DEMO_HOME) return { ok: false, detail: 'Workspace not trusted. The home directory is trusted one session at a time.' }
     const n = sessions.length + 1
     const id = n.toString(16).padStart(8, '0')
-    sessions = [...sessions, { ...session(n, '', 'New session', { state: 'blocked' }), id, cwd, startedAt: Date.now() }]
+    sessions = [...sessions, { ...session(n, '', 'New session', { state: 'blocked', branch: null, model: null }), id, cwd, startedAt: Date.now() }]
     return { ok: true, id }
   },
   lastActive: async () => null,
