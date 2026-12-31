@@ -4,7 +4,7 @@ What we learned by trying things, mostly about how Claude Code behaves on Window
 
 ## What trying the updater found (electron-updater 6.8.11, Windows)
 
-The packaged app was pointed at a local server, first with a harmless program in place of the installer. Then a renamed copy of the app was installed and updated itself from 0.1.0 to 0.1.1 with a real installer. Not tried: a download from a GitHub release.
+The packaged app was pointed at a local server, first with a harmless program in place of the installer. Then a renamed copy of the app was installed and updated itself from 0.1.0 to 0.1.1 with a real installer. On 2026-12-31 the installed 0.1.0 also updated itself to 0.2.0, the first published release, from GitHub.
 
 - In the real update, the screen was empty for half a second before the installer's window and 1.5 seconds after it. That window showed for 12 seconds. The new version opened by itself, settings were kept, and a running `claude.exe` was not affected.
 
