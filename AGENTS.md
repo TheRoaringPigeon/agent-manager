@@ -64,6 +64,17 @@ They are tracked in GitHub Issues, not in the docs. Planned features stay in `do
 
 Run `npm run typecheck`, `npm test` and `npm run test:window` before calling work done. Take screenshots from the demo (`npm run demo`), never from real sessions.
 
+## Timing in tests
+
+A test that fails at random blocks every merge. GitHub's machines are slower than the user's, and several tests run at once, so assume that anything can happen between two steps.
+
+- **Wait for a sign, not for time.** Wait for what shows that the next step can work, with a limit and an error that says what was missing. A program that shows text may not be ready for typing: `untilReady` in `e2e-cli/launch.mjs` waits until Claude is.
+- **Use a fixed pause only to show that nothing happens**, and make it longer than what would cause it, such as two reads of the session list.
+- **Start listening before the action** that causes the event, or it can be missed.
+- **Do not hold on to elements that get replaced.** xterm.js replaces a line's elements when it draws it again, so point at a place, as `placeOf` in `e2e/terminal-pane.test.mjs` does. Avoid `force: true`, which makes Playwright give up instead of trying again.
+- **Expect events from outside.** Windows can move the focus between test windows at any time. Check that something happened, not that it was the last thing to happen.
+- **When one fails at random, find the cause.** Do not only run it again or make the wait longer. Force the suspected timing, see the old test fail and the new one pass, and check that the new one still fails when the app is broken.
+
 ## Checks on GitHub
 
 `.github/workflows/checks.yml` runs the checks on GitHub's own Windows runners, for every pull request and every push to `main` and `development`. That includes the real CLI tests, with a pinned Claude version. Every night those also run with the newest one, and GitHub emails the user if they fail: then Claude changed, not our code. The repo is public, so keep its workflows read-only and without secrets, and pin actions to a commit. The logs are public too.

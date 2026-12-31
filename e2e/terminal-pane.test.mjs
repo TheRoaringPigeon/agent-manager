@@ -4,14 +4,30 @@ import assert from 'node:assert/strict'
 import { checkWindow } from './launch.mjs'
 
 const ID = '00000002'
-// xterm.js puts a transparent layer over its text and handles the mouse there.
-const UNDER = { force: true }
 
 await checkWindow(async ({ app, page, shot }) => {
   const rows = page.locator('dialog.session .xterm-rows')
   const shows = (text) => rows.getByText(text).first().waitFor()
   const print = (data) => app.evaluate(({ BrowserWindow }, args) =>
     BrowserWindow.getAllWindows()[0].webContents.send('terminal:data', ...args), [ID, data])
+
+  /**
+   * Where a text is. The mouse goes to this place and not to the element, because xterm.js replaces the elements of a
+   * line whenever it draws it again, also when the mouse touches a link.
+   */
+  const placeOf = async (text) => {
+    await shows(text)
+    const place = await rows.evaluate((e, wanted) => {
+      const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT)
+      while (texts.nextNode()) {
+        if (!texts.currentNode.data.includes(wanted)) continue
+        const { left, top, width, height } = texts.currentNode.parentElement.getBoundingClientRect()
+        return [left + width / 2, top + height / 2]
+      }
+    }, text)
+    assert.ok(place, `${text} is in the terminal`)
+    return place
+  }
 
   // Everything the page sends to the session, and every address given to the browser, which is replaced.
   await app.evaluate(({ ipcMain, shell }) => {
@@ -61,8 +77,8 @@ await checkWindow(async ({ app, page, shot }) => {
   // A link can show one address and hold another, so the real one is shown first.
   await print('\x1b[2J\x1b[H\x1b]8;;https://example.com/real\x1b\\https://github.com/shown\x1b]8;;\x1b\\\r\n')
   const clickLink = async (answer) => {
-    const link = rows.getByText('https://github.com/shown')
-    await link.hover(UNDER)
+    const link = await placeOf('https://github.com/shown')
+    await page.mouse.move(...link)
     await page.locator('.xterm-cursor-pointer').waitFor()
     const [message] = await Promise.all([
       page.waitForEvent('dialog').then(async (dialog) => {
@@ -70,7 +86,7 @@ await checkWindow(async ({ app, page, shot }) => {
         await dialog[answer]()
         return text
       }),
-      link.click(UNDER)
+      page.mouse.click(...link)
     ])
     assert.match(message, /https:\/\/example\.com\/real$/)
   }
@@ -97,7 +113,7 @@ await checkWindow(async ({ app, page, shot }) => {
 
   // Copying clears the selection, so the next Ctrl+C reaches the session.
   await print('\x1b[2J\x1b[Hcopyme\r\n')
-  await rows.getByText('copyme').dblclick(UNDER)
+  await page.mouse.dblclick(...await placeOf('copyme'))
   const selection = page.locator('.xterm-selection div')
   await selection.first().waitFor({ state: 'attached' })
   const copied = await page.locator('.xterm-helper-textarea').evaluate((e) => {

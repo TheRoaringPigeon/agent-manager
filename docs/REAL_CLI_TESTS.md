@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. Phase 4 runs on GitHub since 2026-12-31. The nightly run is still to be tried. The #12 test failed once for an unknown reason, see "Watch for".
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. Phase 4 runs on GitHub since 2026-12-31. The #12 test failed once for an unknown reason, see "Watch for".
 
 ## Goal
 
@@ -72,11 +72,11 @@ Added on 2026-12-31, `new.test.mjs`: the New badge, for a watched reply, unwatch
 - [x] Give the workflow read-only permissions and no secrets
 - [x] Require the checks before merging, for `main` and `development`, and update `AGENTS.md` and the PR skills
 - [x] Before merging, take `test/real-cli-spike` out of the workflow's `push` list
-- [ ] Nightly run with the newest Claude version. It is written, but GitHub runs schedules only from the default branch, so it can be tried only after the merge: `gh workflow run checks.yml`. A failure reaches the user through GitHub's own email, so the workflow needs no right to write issues
+- [x] Nightly run with the newest Claude version. `gh workflow run checks.yml` starts it by hand, which passed on 2026-12-31, when the newest was still the pinned 2.1.358. A failure reaches the user through GitHub's own email, so the workflow needs no right to write issues
 
 ### On GitHub
 
-Both jobs passed at the first try on 2026-12-31, each in under two minutes, with the tests running side by side. In 6 runs of that commit, `e2e/alerts.test.mjs` failed once, because Windows gave its window the focus. The test now allows for that. `e2e-cli/lifecycle.test.mjs` failed once too, because Claude can lose a space that is typed while it starts (#57).
+Both jobs passed at the first try on 2026-12-31, each in under two minutes, with the tests running side by side. In 6 runs of that commit, `e2e/alerts.test.mjs` failed once, because Windows gave its window the focus. The test now allows for that. `e2e-cli/lifecycle.test.mjs` failed once too, because Claude can lose a space that is typed while it starts (#57), and `e2e/terminal-pane.test.mjs`, because xterm.js replaced a link's elements between finding and clicking it. Both are fixed too.
 
 **Watch for:** the tests keep the computer busy. On the user's, with 12 cores, three at once used all of them for about 14 seconds, up to half of that by Windows Defender. On GitHub's smaller runners that caused no failures so far.
 
