@@ -4,7 +4,7 @@ import { viewKey } from '../shared/viewKey'
 /** Decides which sessions have started to need the user, by comparing each list with what was seen before. */
 export class Alerts {
   private started = false
-  // Both maps use view keys, because one conversation may be listed twice with the same session id.
+  // Both maps use view keys, because a conversation's waits in a normal terminal and in the background are separate.
   private readonly states = new Map<string, Session['state']>()
   /** Waits that need no more alerts, with their reason. Null if the reason was not known, which covers any. */
   private readonly handled = new Map<string, string | null>()

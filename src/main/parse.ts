@@ -41,11 +41,36 @@ const startOf = (raw: Record<string, unknown>) => (typeof raw.startedAt === 'num
 const isLive = (raw: Record<string, unknown>, now: number) =>
   text(raw.status) !== null || (!ENDED.includes(stateOf(raw)) && now - (startOf(raw) ?? 0) < STARTING)
 
-/** Reads the output of `claude agents --json --all`, which leaves out subagents, branches and models. Throws if it is not a JSON list. */
+const URGENT_FIRST: readonly SessionState[] = ['blocked', 'working', 'done']
+
+/** Lower is better. A background session that runs can be opened here. One that does not says nothing about its terminals. */
+function rank({ id, live, state }: Session): number {
+  if (id !== null) return live ? -1 : URGENT_FIRST.length + 1
+  const place = URGENT_FIRST.indexOf(state)
+  return place === -1 ? URGENT_FIRST.length : place
+}
+
+/**
+ * Claude lists a finished background session once more for each normal terminal that resumed it, all with one session
+ * id. Everything after this expects a conversation only once.
+ */
+function onePerConversation(sessions: Session[]): Session[] {
+  const best = new Map<string, Session>()
+  for (const session of sessions) {
+    const other = best.get(session.sessionId)
+    if (!other || rank(session) < rank(other)) best.set(session.sessionId, session)
+  }
+  return [...best.values()]
+}
+
+/**
+ * Reads the output of `claude agents --json --all`, which leaves out subagents, branches and models. Gives each
+ * conversation once. Throws if it is not a JSON list.
+ */
 export function parseSessions(output: string, now = Date.now()): Session[] {
   const list: unknown = JSON.parse(output)
   if (!Array.isArray(list)) throw new Error('Expected a list of sessions')
-  return list.flatMap((item: unknown): Session[] => {
+  return onePerConversation(list.flatMap((item: unknown): Session[] => {
     if (typeof item !== 'object' || item === null) return []
     const raw = item as Record<string, unknown>
     const sessionId = text(raw.sessionId)
@@ -66,5 +91,5 @@ export function parseSessions(output: string, now = Date.now()): Session[] {
       model: null,
       subagents: []
     }]
-  })
+  }))
 }

@@ -56,6 +56,29 @@ describe('parseSessions', () => {
     }])
   })
 
+  describe('with a conversation listed more than once', () => {
+    const background = { ...base, id: 'abc12345', state: 'done' }
+    const terminal = (status?: string) => ({ ...base, kind: 'interactive', status })
+    const shown = (...raw: object[]) => parseSessions(JSON.stringify(raw)).map((s) => [s.id, s.state])
+
+    it('gives the terminal that needs the user most, in any order', () => {
+      const [idle, busy, waiting] = [terminal('idle'), terminal('busy'), terminal('waiting')]
+      for (const list of [[background, idle, waiting, busy], [waiting, busy, idle, background]]) expect(shown(...list)).toEqual([[null, 'blocked']])
+      expect(shown(background, idle, busy)).toEqual([[null, 'working']])
+      expect(shown(background, terminal(), idle)).toEqual([[null, 'done']])
+      expect(shown(background, terminal())).toEqual([[null, 'unknown']])
+    })
+
+    it('gives the background session while it runs, because it can be opened', () => {
+      expect(shown(terminal('waiting'), { ...background, status: 'idle' })).toEqual([['abc12345', 'done']])
+    })
+
+    it('keeps other conversations, and the order', () => {
+      const other = { ...base, sessionId: 't', id: 'def12345', state: 'failed' }
+      expect(shown(background, other, terminal('busy'))).toEqual([[null, 'working'], ['def12345', 'failed']])
+    })
+  })
+
   it('tells a session whose process ended from one that is just starting', () => {
     const now = 1_700_000_000_000
     const live = (raw: object, age = 3_600_000) => parseSessions(JSON.stringify([{ ...base, startedAt: now - age, ...raw }]), now)[0]?.live
