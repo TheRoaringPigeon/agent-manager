@@ -95,7 +95,7 @@ export async function checkRealClaude(run) {
   let app
   /** Opens the app with its data in a folder of the test. */
   const open = async (data = 'app') => {
-    app = await _electron.launch({ executablePath: electronPath, args: ['.', `--user-data-dir=${join(root, data)}`], env })
+    app = await _electron.launch({ executablePath: electronPath, args: ['.', '--built-in-screen', `--user-data-dir=${join(root, data)}`], env })
     const page = await app.firstWindow()
     page.setDefaultTimeout(20_000)
     // Notifications are kept instead of shown, and the folder dialog answers by itself.
