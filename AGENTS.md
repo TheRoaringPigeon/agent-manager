@@ -63,7 +63,7 @@ Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs`
 - Use one worktree and branch per task. Before starting, run `git worktree list` and `gh pr list` to see what is already being worked on.
 - `docs/tasks/` and `docs/MANUAL_TESTS.md` exist only in the main checkout, which is the first line of `git worktree list`. Read and write them there, also from a worktree.
 - Claude Code stops background sessions from editing the main checkout with their edit tools. The user allows shell commands for `docs/tasks/` and `docs/MANUAL_TESTS.md`, and for nothing else there.
-- Do not run `npm run test:window` or `npm run test:cli` while another session is running them.
+- Run `npm run test:window` and `npm run test:cli` one after the other, and not while another session is running either. Together they overload the computer and fail at random.
 
 ## Known problems
 
