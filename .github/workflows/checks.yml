@@ -1,11 +1,12 @@
 name: Checks
 
 on:
+  # Not into main: that brings the commit that was tested when it was pushed to development, and those results count.
   pull_request:
+    branches-ignore: [main]
+  # Tests changes together that were tested apart in their own pull requests.
   push:
-    branches:
-      - main
-      - development
+    branches: [development]
   # Every night, the real CLI tests with the newest Claude, to notice an update that breaks the app.
   schedule:
     - cron: '17 5 * * *'

@@ -18,7 +18,7 @@ Commit format is in `AGENTS.md`. How versions are numbered is in `docs/DECISIONS
 ## 2. Bring it into `main`
 
 - **Ask** whether `development` is tested well enough. Show what is still open in `docs/MANUAL_TESTS.md`.
-- Open the PR from `development` into `main` with the `open-pr` skill, and merge it when the user says so.
+- Open the PR from `development` into `main` with the `open-pr` skill, and merge it when the user says so. It starts no checks of its own, but shows those from the last push to `development`, which must have passed.
 
 ## 3. Tag it
 

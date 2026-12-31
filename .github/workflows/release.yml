@@ -5,6 +5,8 @@ on:
     tags: ['v*']
   # A trial run that releases nothing, for changes to what makes the release.
   pull_request:
+    # Those were tried on their way into development.
+    branches-ignore: [main]
     paths:
       - .github/workflows/release.yml
       - electron-builder.yml
