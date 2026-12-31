@@ -6,9 +6,16 @@ import { _electron } from 'playwright-core'
 
 const shots = process.env.SCREENSHOTS
 
-export async function checkWindow(run) {
+/** Set by `npm run test:packaged`, to test the packaged app instead of the build in `out`. */
+const packaged = process.env.PACKAGED_APP
+
+export function launchDemo() {
   const env = { ...process.env, npm_node_execpath: process.execPath }
-  const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--demo'], env })
+  return _electron.launch({ executablePath: packaged ?? electronPath, args: packaged ? ['--demo'] : ['.', '--demo'], env })
+}
+
+export async function checkWindow(run) {
+  const app = await launchDemo()
   try {
     const page = await app.firstWindow()
     page.setDefaultTimeout(10_000)

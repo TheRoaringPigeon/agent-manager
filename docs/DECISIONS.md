@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-31: The installed app and the source version are separate
+Running from source uses the data folder `agent-manager-dev`, and has its own notification id and window title. The user wants both open at once, and unfinished code must not damage the installed app's files. The installed app keeps `%APPDATA%\agent-manager`, outside its program folder, so updates do not touch it. The costs are that archiving, New badges and the alert setting are not shared, and that both send notifications for the same session.
+
+## 2026-12-31: electron-builder makes the installer
+It makes a Windows installer that needs no administrator rights, and its companion electron-updater can update the app from GitHub releases. The name `agent-manager` must not change, because it also names the data folder. The installer is not signed for now, so Windows may warn when someone downloads and runs it. Signing costs money, or needs an open source license and approval.
+
 ## 2026-12-31: Features go into `development`, releases come from `main`
 Feature branches start from `development` and are merged back into it. It is merged into `main` only once it is thoroughly tested, and releases are built from `main` by GitHub Actions. The user chose this because the installed app will offer each release as an update, so what reaches `main` must be safe to install. The costs are one more merge for each release, and that a fix reaches installed apps only with the next one.
 

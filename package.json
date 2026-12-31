@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Watch and control all your Claude Code sessions from one window",
+  "author": "TheRoaringPigeon",
   "main": "out/main/index.js",
   "scripts": {
     "postinstall": "node node_modules/electron/install.js",
@@ -12,7 +13,9 @@
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "test": "vitest run --dir src",
     "demo": "electron-vite preview -- --demo",
-    "test:window": "electron-vite build && node --test \"e2e/*.test.mjs\""
+    "test:window": "electron-vite build && node --test \"e2e/*.test.mjs\"",
+    "dist": "electron-vite build && electron-builder --win --publish never",
+    "test:packaged": "node e2e/packaged.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -23,6 +26,7 @@
     "@xterm/addon-unicode11": "^0.9.0",
     "@xterm/xterm": "^6.0.0",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "playwright-core": "^1.66.1",
     "react": "^19.3.1",

@@ -52,6 +52,9 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 
 - Sessions started in a normal terminal showed only `status` (`busy` or `idle`), with no `state` or short `id`.
 - Subagents are in `~/.claude/projects/<project>/<session id>/subagents/`: `agent-<id>.jsonl` is the transcript, and `agent-<id>.meta.json` has the type, description, model and a `finished` flag. This is an internal format that may change, so keep the code that reads it in one place.
+- A packaged app needs only `lib` and `prebuilds/win32-x64` from node-pty, unpacked from the archive. All window tests passed that way.
+- When an app makes a notification, Electron creates or rewrites the Start menu entry with its program name, even if the notification is never shown. A packaged test build took over the entry `agent-manager` that way, so `e2e/packaged.mjs` runs the tests with an empty home folder.
+- Electron finds `%APPDATA%` through `USERPROFILE`, so a test can isolate the app with an empty home folder. `AppData\Roaming` must exist in it, or the app fails to start.
 - npm did not run node-pty's install scripts, but its bundled Windows build loaded without them. Electron needed `node node_modules/electron/install.js` to download its program.
 
 ## What phase 4 found (Claude Code 2.1.358, Windows)

@@ -34,6 +34,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Naming an open session | `src/shared/viewKey.ts` |
 | What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`) |
 | Content Security Policy | `electron.vite.config.ts` |
+| The installer and what goes in it | `electron-builder.yml`, icon in `build/` (draw it in `icon.svg`, then run `make-icon.mjs`) |
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
 | Invented sessions, and stand-in terminal and IDEs, for the demo and window tests | `src/main/demo.ts` |
 
@@ -62,7 +63,7 @@ They are tracked in GitHub Issues, not in the docs. Planned features stay in `do
 
 ## Checks
 
-Run `npm run typecheck`, `npm test` and `npm run test:window` before calling work done. Take screenshots from the demo (`npm run demo`), never from real sessions.
+Run `npm run typecheck`, `npm test` and `npm run test:window` before calling work done. After changing the installer, its contents or `node-pty`, also run `npm run dist` and `npm run test:packaged`, which tests the packaged app. Take screenshots from the demo (`npm run demo`), never from real sessions.
 
 ## Code reviews
 
