@@ -94,6 +94,19 @@ describe('parseSessions', () => {
     expect(live({ state: 'stopped' }, 2_000)).toBe(false)
   })
 
+  it('waits for the status of a terminal that is just starting', () => {
+    const now = 1_700_000_000_000
+    const shown = (...raw: object[]) => parseSessions(JSON.stringify(raw), now).map((s) => [s.id, s.state])
+    const background = { ...base, id: 'abc12345', state: 'done', startedAt: now - 3_600_000 }
+    const terminal = (age: number, rest = {}) => ({ ...base, kind: 'interactive', startedAt: now - age, ...rest })
+    expect(shown(background, terminal(500))).toEqual([['abc12345', 'done']])
+    expect(shown(terminal(500))).toEqual([])
+    // If Claude ever renames the status, sessions must not vanish for good.
+    expect(shown(terminal(60_000))).toEqual([[null, 'unknown']])
+    expect(shown(terminal(500, { startedAt: undefined }))).toEqual([[null, 'unknown']])
+    expect(shown(background, terminal(500, { status: 'something-new' }))).toEqual([[null, 'unknown']])
+  })
+
   it('keeps sessions with a new or missing state', () => {
     expect(stateOf({ state: 'something-new' })).toBe('unknown')
     expect(stateOf({ state: 'constructor' })).toBe('unknown')

@@ -14,6 +14,12 @@ The packaged app was pointed at a local server, first with a harmless program in
 - From the code, not tried: a download through Electron that stops making progress has no time limit of its own. Ours is a minute.
 - A download with the wrong hash is refused, and its installer is not started. A server that never answers holds up the board for 5 seconds. Being offline, or a repo without a published release, does not hold it up noticeably.
 
+## What settling the open issues found (Claude Code 2.1.358, Windows)
+
+The real `claude.exe` in its own config folder, against a stand-in API.
+
+- A session that starts in a normal terminal is listed for 0.5 to 0.8 seconds with neither `id`, `state` nor `status`. The app leaves it out until it has one.
+
 ## What typing right after a resume found (Claude Code 2.1.358, Windows)
 
 - When a stopped session is resumed with `claude attach`, its conversation shows after about half a second, but Claude goes on starting for up to about half a second more. What is typed meanwhile is kept, except that **one space can get lost**. Issue #57.
