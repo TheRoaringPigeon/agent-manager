@@ -69,6 +69,17 @@ jobs:
         with:
           name: installer
           path: installer
+      # GitHub allows several drafts for one tag, and then the wrong installer could be published.
+      - name: The tag has no release yet
+        run: |
+          existing=$(gh release list --limit 1000 --json tagName --jq '.[] | select(.tagName == env.GITHUB_REF_NAME) | .tagName')
+          if [ -n "$existing" ]; then
+            echo "::error::$GITHUB_REF_NAME already has a release. If it is a draft, delete it, then run this job again."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       # Only those who can change the repo see a draft. Publishing it is a separate step, by hand.
       - run: gh release create "$GITHUB_REF_NAME" installer/* --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
         env:

@@ -30,14 +30,18 @@ The tag starts the build. **Ask**, then:
 
 If it fails, read `gh run view <id> --log-failed`.
 
-- For a failure that has nothing to do with the code, use `gh run rerun <id> --failed`. If a draft was already made, delete it first, or there will be two.
-- If the code must change, fix it through `development` and `main`. As long as nothing was published, **ask**, then delete the tag here and on GitHub and tag the new commit. Never move or reuse the tag of a published release: use the next number.
+- For a failure that has nothing to do with the code, use `gh run rerun <id> --failed`. If a draft was already made, delete it first with `gh release delete v<version>`, or the run stops at it.
+- If the code must change, fix it through `development` and `main`. Then, as long as nothing was published, **ask**, and make the tag again:
+  1. Look for the version in `gh release list`. If it is there, it must say Draft. Delete it with `gh release delete v<version>`, and repeat until none is left. Deleting only the tag leaves the draft behind, and the rejected installer could be published by mistake.
+  2. Delete the tag here and on GitHub, and tag the new commit.
+- Never move or reuse the tag of a published release: use the next number.
 
 ## 4. Try the draft
 
 - Check that `gh release view v<version>` lists three files: the installer, its `.blockmap` and `latest.yml`. Updates need the last one.
 - Rewrite the notes for someone who uses the app: what is new, what is fixed, and any known problem. Show them to the user, then save them with `gh release edit v<version> --notes-file <file>`.
 - Have the user download the installer from the draft, install it and try it. The window title must show the new version.
+- If the installer has a problem, do not publish it. Go back to "If the code must change" in step 3, which starts by deleting this draft.
 
 ## 5. Publish it
 
