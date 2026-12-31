@@ -12,20 +12,39 @@ await checkWindow(async ({ app, page, shot }) => {
   const tab = (name) => page.getByRole('navigation').getByRole('button', { name }).click()
   const focused = () => page.evaluate(() => document.activeElement.textContent.slice(0, 40))
   const upload = 'Fix the broken image upload'
+  /** Keeps a button that takes another's place disabled until `endWait`, however slow this computer is. */
+  const holdWait = () => page.evaluate(() => {
+    const { setTimeout } = window
+    const held = []
+    window.setTimeout = (run, delay, ...args) => (delay === 1_000 ? held.push(run) && 0 : setTimeout(run, delay, ...args))
+    window.endWait = () => {
+      window.setTimeout = setTimeout
+      for (const run of held) run()
+      return held.length
+    }
+  })
+  const endWait = async () => assert.ok(await page.evaluate(() => window.endWait()) > 0, 'the button waits for one second')
 
-  // Ten quick clicks in one place only stop the session, although the button there has changed.
+  // Quick clicks in one place only stop the session, although the button there has changed.
   await open(upload)
   await view.getByText('Demo terminal for').waitFor()
   const place = await stop.boundingBox()
   const [x, y] = [place.x + 5, place.y + place.height / 2]
-  for (let i = 0; i < 10; i++) {
-    await page.mouse.click(x, y)
-    await page.waitForTimeout(50)
+  const clickOften = async () => {
+    for (let i = 0; i < 5; i++) {
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(50)
+    }
   }
+  await holdWait()
+  await clickOften()
+  await archive.waitFor()
+  await clickOften()
   assert.ok(await archive.isDisabled(), 'Archive waits')
   assert.deepEqual(await archive.boundingBox(), place, 'Archive takes exactly the place of Stop')
   await view.getByRole('button', { name: 'Resume' }).waitFor()
   await shot('archive-waiting')
+  await endWait()
   await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Archive' && !b.disabled))
   await shot('archive-ready')
 
@@ -100,11 +119,13 @@ await checkWindow(async ({ app, page, shot }) => {
   await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Archive' && !b.disabled))
   // Long enough for the list to show that it ended.
   await page.waitForTimeout(700)
+  await holdWait()
   await page.evaluate(() => window.agentManager.openTerminal('00000003', { cols: 80, rows: 24 }))
   await stop.waitFor()
   assert.ok(await stop.isDisabled(), 'Stop waits, so that a click meant for Archive does not stop the session')
   await view.getByRole('button', { name: 'Reconnect' }).waitFor()
   await shot('resumed-elsewhere')
+  await endWait()
   await stop.click()
   await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Archive' && !b.disabled))
   await view.getByRole('button', { name: 'Close' }).click()
