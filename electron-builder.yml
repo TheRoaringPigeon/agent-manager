@@ -31,4 +31,6 @@ publish:
 nsis:
   oneClick: true
   perMachine: false
+  # Never needed, because it installs for one user. The updater would try it when an installer cannot start, and hide the failure.
+  packElevateHelper: false
   artifactName: ${productName}-setup-${version}.${ext}

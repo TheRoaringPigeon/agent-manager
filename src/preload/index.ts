@@ -10,6 +10,9 @@ function subscribe<Args extends unknown[]>(channel: string, listener: (...args: 
 const api: AgentManagerApi = {
   // The version looks like 10.0.26300.
   windowsBuild: Number(process.getSystemVersion().split('.')[2]),
+  checkForUpdate: () => ipcRenderer.invoke(CHANNELS.updateCheck),
+  installUpdate: () => ipcRenderer.invoke(CHANNELS.updateInstall),
+  onUpdateProgress: (listener) => subscribe(CHANNELS.updateProgress, listener),
   getSnapshot: () => ipcRenderer.invoke(CHANNELS.get),
   onSnapshot: (listener) => subscribe(CHANNELS.changed, listener),
   startSession: (cwd) => ipcRenderer.invoke(CHANNELS.start, cwd),

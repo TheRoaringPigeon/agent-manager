@@ -2,6 +2,18 @@
 
 What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
+## What trying the updater found (electron-updater 6.8.11, Windows)
+
+The packaged app was pointed at a local server, first with a harmless program in place of the installer. Then a renamed copy of the app was installed and updated itself from 0.1.0 to 0.1.1 with a real installer. Not tried: a download from a GitHub release.
+
+- In the real update, the screen was empty for half a second before the installer's window and 1.5 seconds after it. That window showed for 12 seconds. The new version opened by itself, settings were kept, and a running `claude.exe` was not affected.
+
+- GitHub release files can be downloaded in parts, but only one part for each request: several in one request gave error 501. The updater asks GitHub for one at a time, so an update should download only what changed. Not yet seen with our own releases.
+- `quitAndInstall` closes the app even if the installer cannot be started. Calling `install` and quitting separately avoids that: a failed start is reported before `setImmediate` runs.
+- If Windows refuses to start the installer, the updater tries again through `elevate.exe`. Without that file, the failure is reported.
+- From the code, not tried: a download through Electron that stops making progress has no time limit of its own. Ours is a minute.
+- A download with the wrong hash is refused, and its installer is not started. A server that never answers holds up the board for 5 seconds. Being offline, or a repo without a published release, does not hold it up noticeably.
+
 ## What typing right after a resume found (Claude Code 2.1.358, Windows)
 
 - When a stopped session is resumed with `claude attach`, its conversation shows after about half a second, but Claude goes on starting for up to about half a second more. What is typed meanwhile is kept, except that **one space can get lost**. Issue #57.

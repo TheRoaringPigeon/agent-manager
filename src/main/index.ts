@@ -6,7 +6,7 @@ import { CHANNELS, type Session } from '../shared/sessions'
 import { viewKey } from '../shared/viewKey'
 import { groupByFolder } from '../shared/workspaces'
 import { claudeBackend } from './claude'
-import { demoBackend, demoIdes } from './demo'
+import { demoBackend, demoIdes, demoUpdater } from './demo'
 import { addActions } from './actions'
 import { Alerts, Notices } from './alerts'
 import { Archive } from './archive'
@@ -15,6 +15,7 @@ import { installedIdes } from './ides'
 import { Results } from './results'
 import { Settings } from './settings'
 import { Terminal } from './terminal'
+import { githubUpdater, Updates } from './updates'
 import { SessionWatcher } from './watcher'
 
 // Read before the next line removes it.
@@ -53,6 +54,11 @@ const results = new Results(demo ? null : join(app.getPath('userData'), 'seen.js
 const alerts = new Alerts()
 const notices = new Notices()
 
+/** Draws the user back to the window. Its focus handler ends this. */
+function flashUnlessFocused(): void {
+  if (win && !win.isFocused()) win.flashFrame(true)
+}
+
 function alertAbout(session: Session): void {
   const key = viewKey(session)
   // The user can already see it.
@@ -70,7 +76,7 @@ function alertAbout(session: Session): void {
   })
   notices.add(session, notification)
   notification.show()
-  if (!win.isFocused()) win.flashFrame(true)
+  flashUnlessFocused()
 }
 
 const watcher = new SessionWatcher(
@@ -109,6 +115,17 @@ const terminal = new Terminal({
   data: (id, data) => win?.webContents.send(CHANNELS.terminalData, id, data),
   exit: (id) => win?.webContents.send(CHANNELS.terminalExit, id)
 })
+
+const updater = () => {
+  if (demo) return process.argv.includes('--update') ? demoUpdater : null
+  return app.isPackaged ? githubUpdater() : null
+}
+const updates = new Updates(
+  updater(),
+  (percent) => win?.webContents.send(CHANNELS.updateProgress, percent),
+  flashUnlessFocused,
+  () => app.quit()
+)
 
 async function chooseFolder(): Promise<string | null> {
   if (!win) return null
@@ -179,11 +196,10 @@ if (!demo && !app.requestSingleInstanceLock()) {
     updateSeen()
   }
   const onResume = (id: string) => alerts.resumed(id)
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing, onResume })
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, updates, chooseFolder, onViewing, onResume })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()
-    watcher.start()
   })
   // node-pty can freeze the app while it quits if a terminal is still starting or closing.
   app.on('will-quit', (event) => {

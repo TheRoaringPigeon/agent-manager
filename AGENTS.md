@@ -23,6 +23,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Which finished sessions get the New badge | `src/main/results.ts` |
 | When a session causes a notification, and when that is closed | `src/main/alerts.ts`, showing it in `src/main/index.ts` |
 | Remembering whether alerts are on | `src/main/settings.ts` |
+| Checking for a newer release and installing it | `src/main/updates.ts`, asking about it in `src/renderer/src/Update.tsx` |
 | Removing variables that programs we start must not inherit | `src/main/environment.ts` |
 | Running a session's terminal | `src/main/terminal.ts` |
 | What the Claude CLI and the demo both provide | `src/main/backend.ts` |
@@ -37,7 +38,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | The installer and what goes in it | `electron-builder.yml`, icon in `build/` (draw it in `icon.svg`, then run `make-icon.mjs`) |
 | Building a release on GitHub | `.github/workflows/release.yml` |
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
-| Invented sessions, and stand-in terminal and IDEs, for the demo and window tests | `src/main/demo.ts` |
+| Invented sessions, and stand-in terminal, IDEs and update (`npm run demo -- --update`), for the demo and window tests | `src/main/demo.ts` |
 
 Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. Tests with the real Claude CLI and a stand-in API are `e2e-cli/*.test.mjs`, run with `npm run test:cli`. Read the safety rules in `docs/REAL_CLI_TESTS.md` before changing them. To save screenshots, set `SCREENSHOTS` to a folder.
 

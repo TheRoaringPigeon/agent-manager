@@ -47,4 +47,6 @@ If it fails, read `gh run view <id> --log-failed`.
 
 **Ask**, then `gh release edit v<version> --draft=false --latest`. Check that `gh release list` shows it as Latest.
 
+Keep older releases and their files. An update downloads only what changed, and may need the `.blockmap` of the version it replaces.
+
 Update `docs/CURRENT_TASK.md`, and give the user the link.
