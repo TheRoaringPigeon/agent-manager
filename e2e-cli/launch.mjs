@@ -65,10 +65,9 @@ export async function checkRealClaude(run) {
     return (await promisify(execFile)(claudePath, args, { env, cwd: work, timeout: 20_000, windowsHide: true })).stdout
   }
   let app
-  let failed = false
-  try {
-    assert.deepEqual(JSON.parse(await claude('agents', '--json', '--all')), [], 'Claude starts without sessions')
-    app = await _electron.launch({ executablePath: electronPath, args: ['.', `--user-data-dir=${join(root, 'app')}`], env })
+  /** Opens the app with its data in a folder of the test. */
+  const open = async (data = 'app') => {
+    app = await _electron.launch({ executablePath: electronPath, args: ['.', `--user-data-dir=${join(root, data)}`], env })
     const page = await app.firstWindow()
     page.setDefaultTimeout(20_000)
     // Notifications are kept instead of shown, and the folder dialog answers by itself.
@@ -77,7 +76,18 @@ export async function checkRealClaude(run) {
       Notification.prototype.show = function () { globalThis.shown.push(this) }
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
     }, work)
-    await run({ app, page, api, claude, work })
+    return { app, page }
+  }
+  /** Closes the app, does what is asked, and opens it again. Another data folder makes it a first start. */
+  const restart = async ({ whileClosed, data } = {}) => {
+    await app.close()
+    await whileClosed?.()
+    return open(data)
+  }
+  let failed = false
+  try {
+    assert.deepEqual(JSON.parse(await claude('agents', '--json', '--all')), [], 'Claude starts without sessions')
+    await run({ ...await open(), api, claude, work, restart })
   } catch (error) {
     failed = true
     // Only invented sessions can be on it. Each part gets 2 seconds, because a frozen app never answers.
