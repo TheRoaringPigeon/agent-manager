@@ -28,7 +28,7 @@ Rare still matters when the harm is a crash, lost data or something that cannot 
 
 ## 1. Set the scope
 
-Use what the user named. Otherwise review the uncommitted changes, including untracked files, which `git diff` leaves out. If there are none, review the branch against `main`. If that is empty too, ask.
+Use what the user named. Otherwise review the uncommitted changes, including untracked files, which `git diff` leaves out. If there are none, review the branch against `development`. If that is empty too, ask.
 
 Create `.agents/reviews/<YYYY-MM-DD-HHMM>/` for this run. It is ignored by Git, because the repo is public and findings may describe security holes. Write `scope.md` there: the files under review, how to see the changes, what the change is meant to do, and that nobody may change project files, touch real Claude sessions, or run a build or the window tests, which share one output folder. Say too that nobody may run the real `claude`: an experiment that looks programs up by name gets a PATH holding only its own stand-ins.
 
