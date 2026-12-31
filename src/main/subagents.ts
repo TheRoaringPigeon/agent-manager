@@ -67,10 +67,22 @@ export async function readTitle(sessionId: string, projects = PROJECTS): Promise
   }
 }
 
-/** When a session last wrote to its transcript, which it does even when resumed without a message. Null if it has none. */
-export async function lastActive(sessionId: string, projects = PROJECTS): Promise<number | null> {
-  const path = await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
-  return path ? stat(path).then((s) => s.mtimeMs, () => null) : null
+/** Where each session's transcript was found, or when it was last looked for in vain. */
+const transcripts = new Map<string, { path: string } | { missingAt: number }>()
+const SEARCH_AGAIN = 60_000
+
+/**
+ * When a session last wrote to its transcript, which it does even when resumed without a message. Null if it has none.
+ * Asked for every archived session at every read, so it rarely searches the project folders.
+ */
+export async function lastActive(sessionId: string, projects = PROJECTS, now = Date.now()): Promise<number | null> {
+  const key = join(projects, sessionId)
+  const known = transcripts.get(key)
+  if (known && 'missingAt' in known && now - known.missingAt < SEARCH_AGAIN) return null
+  const path = known && 'path' in known ? known.path : await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
+  const active = path ? await stat(path).then((s) => s.mtimeMs, () => null) : null
+  transcripts.set(key, path && active !== null ? { path } : { missingAt: now })
+  return active
 }
 
 interface Found {
