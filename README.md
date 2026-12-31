@@ -26,7 +26,7 @@ You need 64-bit Windows and the native Claude Code install (`claude.exe`).
 
 **Updates.** When the app starts, it asks GitHub whether there is a newer release. If there is, it offers to install it. Nothing is downloaded or installed unless you say yes.
 
-**Uninstalling.** Use Windows Settings. Your Claude sessions are not touched. The app's own settings stay in `%APPDATA%\agent-manager`, and copies of its installer in `%LOCALAPPDATA%\agent-manager-updater`. You can delete both folders.
+**Uninstalling.** Use Windows Settings. Your Claude sessions are not touched. The app's own settings stay in `%APPDATA%\agent-manager`. Version 0.2.0 and older also leave copies of the installer in `%LOCALAPPDATA%\agent-manager-updater`. You can delete both folders.
 
 ## Run it from source
 

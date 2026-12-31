@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - electron-builder.yml
+      - build/**
       - package-lock.json
 
 permissions:
@@ -48,6 +49,50 @@ jobs:
       - run: npm run dist
       # The window tests, on the app that people will install. The real CLI tests ran before the code got into main.
       - run: npm run test:packaged
+      # Only for GitHub's throwaway machine: it would replace and remove a real installation.
+      # All of it is inside one `if`, so that nothing runs when it is pasted into a terminal elsewhere.
+      - name: Uninstalling removes the copies of the installer, and updating keeps them
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+            $ErrorActionPreference = 'Stop'
+            function Invoke-Setup([string] $file, [string[]] $options) {
+              $process = Start-Process -FilePath $file -ArgumentList $options -PassThru
+              # Without this, the exit code can be missing.
+              $null = $process.Handle
+              if (-not $process.WaitForExit(120000)) { throw "Still running after 2 minutes: $file $options" }
+              if ($process.ExitCode -ne 0) { throw "Exit code $($process.ExitCode) from: $file $options" }
+            }
+
+            $installers = @(Get-Item release/agent-manager-setup-*.exe)
+            if ($installers.Count -ne 1) { throw "Expected one installer in release, but found $($installers.Count)." }
+            $installer = $installers[0].FullName
+            $app = "$env:LOCALAPPDATA\Programs\agent-manager"
+            $copies = "$env:LOCALAPPDATA\agent-manager-updater"
+            if ((Test-Path $app) -or (Test-Path $copies)) { throw 'The app is already on this machine.' }
+
+            Invoke-Setup $installer '/S'
+            foreach ($file in "$app\agent-manager.exe", "$copies\installer.exe") {
+              if (-not (Test-Path $file)) { throw "Installing did not make $file" }
+            }
+
+            # The installer always puts its own copy back, so only another file shows that the folder was kept.
+            $marker = "$copies\marker.txt"
+            Set-Content $marker 'kept'
+            Invoke-Setup $installer '/S', '--updated'
+            if (-not (Test-Path $marker)) { throw "Updating deleted $copies" }
+
+            # The uninstaller goes on in a copy of itself after this returns, so wait for what it should have done.
+            Invoke-Setup "$app\Uninstall agent-manager.exe" '/currentuser', '/S'
+            $limit = (Get-Date).AddMinutes(1)
+            while ($left = @("$app\agent-manager.exe", $copies | Where-Object { Test-Path $_ })) {
+              if ((Get-Date) -gt $limit) { throw "Still there a minute after uninstalling: $($left -join ', ')" }
+              Start-Sleep -Milliseconds 500
+            }
+          } else {
+            throw 'This is only for machines of GitHub, because it removes the installed app.'
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer
