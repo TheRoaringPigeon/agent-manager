@@ -122,7 +122,7 @@ function createWindow(): void {
     height: 760,
     minWidth: 720,
     minHeight: 420,
-    title: variant ? `agent-manager (${variant})` : 'agent-manager',
+    title: `agent-manager ${app.getVersion()}${variant ? ` (${variant})` : ''}`,
     backgroundColor: '#1b212c',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
