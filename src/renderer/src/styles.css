@@ -128,6 +128,8 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .out-of-date { flex: none; color: #ffab6b; font-size: 12px; }
 /* Hides the gap but not the element, so that screen readers keep watching it. */
 .out-of-date:empty { margin-right: -12px; }
+/* Two lines fit beside the buttons without a taller header, and leave room for the name. */
+@media (max-width: 979px) { .out-of-date { max-width: 90px; line-height: 1.3; } }
 .terminal-box { flex: 1; min-height: 0; margin: 8px 0 8px 16px; overflow: hidden; }
 
 .new-session { width: min(520px, calc(100vw - 32px)); padding: 20px; }

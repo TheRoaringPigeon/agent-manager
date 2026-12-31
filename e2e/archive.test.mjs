@@ -114,11 +114,20 @@ await checkWindow(async ({ app, page, shot }) => {
   assert.deepEqual(refusal, { ok: false, detail: 'It is still running, so stop it first.', running: true })
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('sessions:archive')
-    ipcMain.handle('sessions:archive', () => ({ ok: false, detail: 'Test reason' }))
+    const refuse = new Promise((resolve) => { globalThis.refuse = resolve })
+    ipcMain.handle('sessions:archive', async () => {
+      await refuse
+      return { ok: false, detail: 'Test reason', running: globalThis.running }
+    })
   })
+  // The button is disabled while it waits and so loses focus, but gets it back.
   await open('Tidy up old notes')
-  await archive.click()
+  await archive.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.querySelector('.stop').disabled && !document.activeElement.matches('button'))
+  await app.evaluate(() => globalThis.refuse())
   await view.getByRole('alert').getByText('Could not archive the session. Test reason').waitFor()
+  await page.waitForFunction(() => document.activeElement.textContent === 'Archive')
   await view.getByRole('button', { name: 'Close' }).click()
 
   // Such a refusal does not make a stopped session look like a running one, although the list still says it runs.
@@ -135,4 +144,11 @@ await checkWindow(async ({ app, page, shot }) => {
   assert.ok(await archive.isVisible(), 'Archive stays')
   assert.ok(await view.getByRole('button', { name: 'Resume' }).isVisible(), 'Resume stays')
   assert.equal(await stop.count(), 0)
+
+  // If it runs after all, Stop takes the place of Archive but not its focus.
+  await app.evaluate(() => { globalThis.running = true })
+  await archive.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Stop session' && !b.disabled))
+  assert.equal(await focused(), 'Reconnect')
 })

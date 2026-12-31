@@ -43,15 +43,45 @@ await checkWindow(async ({ app, page, shot }) => {
   await view.getByRole('button', { name: 'Open in Cursor' }).waitFor()
   await view.getByRole('button', { name: 'Close' }).click()
 
-  // Opening an IDE leaves the session's own problem alone, whether it works or not.
+  // A failed stop gives focus back to its button, also when it fails again for the same reason.
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('sessions:stop')
-    ipcMain.handle('sessions:stop', () => ({ ok: false, detail: 'Test reason' }))
+    ipcMain.handle('sessions:stop', () => new Promise((resolve) => {
+      globalThis.failStop = () => resolve({ ok: false, detail: 'Test reason' })
+    }))
   })
-  await openSession()
-  await view.getByRole('button', { name: 'Stop session' }).click()
+  const stop = view.getByRole('button', { name: 'Stop session' })
   const stopProblem = view.getByRole('alert').getByText('Could not stop the session. Test reason')
-  await stopProblem.waitFor()
+  /** Presses Stop by key, and waits until the app has been asked and the button has lost focus. */
+  const pressStop = async () => {
+    await app.evaluate(() => { globalThis.failStop = undefined })
+    await stop.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('.stop').disabled && !document.activeElement.matches('button'))
+    for (let i = 0; i < 50 && !(await app.evaluate(() => !!globalThis.failStop)); i++) await page.waitForTimeout(100)
+  }
+  const failStop = async () => {
+    await app.evaluate(() => globalThis.failStop())
+    await stop.waitFor()
+    await stopProblem.waitFor()
+  }
+  await openSession()
+  await view.getByText('Demo terminal for').waitFor()
+  for (let i = 0; i < 2; i++) {
+    await pressStop()
+    await failStop()
+    await page.waitForFunction(() => document.activeElement.textContent === 'Stop session')
+  }
+
+  // Someone who went to the terminal meanwhile stays there.
+  await pressStop()
+  await view.locator('.terminal-box').click()
+  await failStop()
+  // Longer than the page needs to move focus.
+  await page.waitForTimeout(300)
+  assert.ok(await page.evaluate(() => document.activeElement.matches('.xterm-helper-textarea')), 'focus stays in the terminal')
+
+  // Opening an IDE leaves the session's own problem alone, whether it works or not.
   await view.getByRole('button', { name: 'Open in Cursor' }).click()
   const ideProblem = view.getByRole('alert').getByText('Could not open Cursor.')
   await ideProblem.waitFor()
@@ -68,7 +98,8 @@ await checkWindow(async ({ app, page, shot }) => {
     const { webContents } = BrowserWindow.getAllWindows()[0]
     const send = webContents.send.bind(webContents)
     webContents.send = (channel, ...args) => { if (channel !== 'sessions:changed') send(channel, ...args) }
-    send('sessions:changed', snapshot)
+    globalThis.sendList = (list) => send('sessions:changed', list)
+    globalThis.sendList(snapshot)
   }, { ok: true, sessions: sessions.map((s) => (s.name === 'Choose a database' ? { ...s, cwd } : s)) })
   await view.locator('.strip').getByTitle(cwd).waitFor()
   assert.equal(await view.locator('.strip .detail-branch dd').textContent(), 'main')
@@ -77,5 +108,22 @@ await checkWindow(async ({ app, page, shot }) => {
   }
   assert.ok((await box(view.locator('.strip .detail-folder dd'))).width > 40, 'the folder can be hovered')
   await shot('ide-narrow-long-folder')
+
+  // The most a header can hold leaves room for the name, and the warning there does not resize the terminal.
+  await view.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Add search to the recipe list' }).click()
+  await view.getByText('Demo terminal for').waitFor()
+  const crowded = sessions.map((s) => (s.subagents.length > 0 ? { ...s, state: 'blocked', waitingFor: 'permission prompt' } : s))
+  await app.evaluate((_electron, list) => globalThis.sendList(list), { ok: true, sessions: crowded })
+  await view.locator('.chip').getByText('Needs your permission').waitFor()
+  await view.getByRole('button', { name: /^Subagents/ }).waitFor()
+  const terminalHeight = async () => (await box(view.locator('.terminal-box'))).height
+  const heightBefore = await terminalHeight()
+  await app.evaluate(() => globalThis.sendList({ ok: false, error: 'list-failed', detail: 'invented reason' }))
+  await view.getByText('Status may be out of date').waitFor()
+  await shot('header-narrow-out-of-date')
+  const nameWidth = (await box(view.getByRole('heading'))).width
+  assert.ok(nameWidth >= 60, `the name can be read beside the warning, but it is ${nameWidth} px wide`)
+  assert.equal(await terminalHeight(), heightBefore, 'the terminal keeps its height')
   await page.evaluate(() => localStorage.removeItem('ide'))
 })
