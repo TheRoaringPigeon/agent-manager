@@ -22,6 +22,7 @@ The real `claude.exe` in its own config folder, against a stand-in API.
 - `state: working` with `status: idle` does not mean interrupted. A session is also listed that way for the whole time it waits for a wakeup it scheduled, which can be minutes, and for about 0.1 seconds as it starts.
 - What tells an interrupted session apart is its transcript. Its last `user` or `assistant` entry is then a `user` one whose text starts with `[Request interrupted by user`, in a list of blocks. Only bookkeeping lines follow, also after a stop and resume, until the next message. Pressing Escape at a permission prompt gives the same. Escape before Claude's first reply takes the message back instead, and the session is listed as before it.
 - With `cleanupPeriodDays` set to 1, Claude deleted older transcripts about 10 minutes after an interactive `claude` was opened and left open. The sessions stayed listed with the same ids. `claude attach` then opened an empty conversation, and **sent the first prompt again** if the session had been started with one. One started without a prompt sent nothing.
+- When the process of a waiting background session was ended, Claude started it again after 11 to 13 seconds and asked the model again. The session was `working` for as long as the model's new reply took, so a question that then comes back is a new one, and causes a new alert.
 
 ## What typing right after a resume found (Claude Code 2.1.358, Windows)
 
@@ -72,7 +73,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 
 - A new session had a `status` within half a second, in four tries.
 - When the process of a working session was ended from outside, it stayed `state: working` without a `status` for about 10 seconds. Then Claude started it again and it finished. What a shutdown of Windows does was not tried.
-- When the process of a waiting session was ended, Claude started it again after about 10 seconds. It was then listed as `working` for about 0.2 seconds before it was waiting again. A real API may make that longer.
+- When the process of a waiting session was ended, Claude started it again after about 10 seconds. It was then listed as `working` until the model had replied again, which was about 0.2 seconds here and is longer with a real API.
 - A failed session is `state: failed`, `status: idle`. Stopping it leaves `failed` and removes `status`.
 - A normal terminal session with a question has `status: waiting` and `waitingFor: input needed`, as background ones do, but no `state` or `id`. In its first moment it has no `status` either.
 - Resuming a running background session in a normal terminal as well did not list it twice.

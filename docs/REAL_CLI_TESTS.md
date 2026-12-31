@@ -93,7 +93,7 @@ Use the same setup to answer these, and turn the answers into tests where that i
 - [x] #22, closed, see `docs/FINDINGS.md`: what happens to an archived session once Claude deletes its conversation?
 - [x] #25, closed, see `docs/FINDINGS.md`: can a session whose process ended mid-work stay listed as working?
 - [x] #26, closed, see `docs/FINDINGS.md`: how long can a session take before it has a status?
-- [ ] #31: can one wait cause more than one alert?
+- [x] #31, closed, see `docs/FINDINGS.md`: can one wait cause more than one alert? Only after Claude restarted the session and asked again, which is a new question
 
 ## What the documentation says
 
