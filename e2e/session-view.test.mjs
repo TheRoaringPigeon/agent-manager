@@ -101,6 +101,28 @@ await checkWindow(async ({ app, page, shot }) => {
   assert.equal(await view.getByText('No longer listed').count(), 0)
   await button('Close').click()
 
+  // Resumed in a normal terminal, a conversation loses its short id until that closes. The open view follows it.
+  await listedAs(false)
+  await open('Fix the broken image upload')
+  await button('Resume').waitFor()
+  await show({ ok: true, sessions: sessions.map((s) => (s.sessionId === 'demo-3' ? { ...s, id: null, live: true } : s)) })
+  await view.getByText('This session is open in another terminal').waitFor()
+  assert.ok(await view.getByRole('heading', { name: 'Fix the broken image upload' }).isVisible())
+  assert.equal(await button('Resume').count(), 0, 'it cannot be resumed twice')
+  await listedAs(false)
+  await button('Resume').waitFor()
+
+  // Also after /clear, which gives it a new session id under the same short id. The new name shows that the page has it.
+  const cleared = (more) => show({ ok: true, sessions: sessions.map((s) => (s.sessionId === 'demo-3' ? { ...s, sessionId: 'demo-3-cleared', name: 'Start over', live: false, ...more } : s)) })
+  await cleared()
+  await view.getByRole('heading', { name: 'Start over' }).waitFor()
+  await cleared({ id: null, live: true })
+  await view.getByText('This session is open in another terminal').waitFor()
+  assert.ok(await view.getByRole('heading', { name: 'Start over' }).isVisible())
+  await button('Close').click()
+  await view.waitFor({ state: 'detached' })
+  await listedAs(false)
+
   // A new session that is not listed yet counts as running.
   await page.locator('.board > header').getByRole('button', { name: 'New session' }).click()
   await page.locator('dialog.new-session').getByRole('button', { name: 'recipe-box' }).click()
