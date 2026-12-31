@@ -4,7 +4,7 @@ Windows desktop app (Electron, TypeScript, React) that shows and controls Claude
 
 ## Start here
 
-Read `docs/CURRENT_TASK.md` first, if it is there, then `docs/ROADMAP.md`. Testing against the real Claude CLI, and CI, have their own plan in `docs/REAL_CLI_TESTS.md`. `docs/FINDINGS.md` says how Claude Code was seen to behave. Known problems are in GitHub Issues: `gh issue list`. Check `docs/DECISIONS.md` before changing direction.
+List the task notes in `docs/tasks/` of the main checkout first, and read the one for your branch. If the user has not said what to work on, tell them what is in progress. Then read `docs/ROADMAP.md`. Testing against the real Claude CLI, and CI, have their own plan in `docs/REAL_CLI_TESTS.md`. `docs/FINDINGS.md` says how Claude Code was seen to behave. Known problems are in GitHub Issues: `gh issue list`. Check `docs/DECISIONS.md` before changing direction.
 
 ## Where things are
 
@@ -47,11 +47,12 @@ Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs`
 
 ## Keep the docs current
 
-- `docs/CURRENT_TASK.md`: the user clears the conversation at any time, and the next one continues from this file alone. So update it before ending any turn that changed something or settled something: code written, checks run, a review, a commit, a push, a PR opened or merged, a decision by the user, or a task started, finished or blocked. Do not wait to be asked. Questions that changed nothing need no update.
-  - **Now** says the task, the branch, what is done, what is uncommitted, unpushed or in an open PR, what waits for the user, and the exact next step. Point to the task's own plan if it has one, and update that too.
-  - Replace what is outdated instead of adding to it, and remove finished work once nothing about it is left to do.
-  - Git ignores it, so it exists only on the user's computer. Create it if it is missing, and keep nothing there that others need.
-- `docs/MANUAL_TESTS.md`: what the user still has to try by hand. Add short steps and the expected result for anything a change leaves untested. Only the user's word ticks an item. Git ignores it too, so create it if it is missing.
+- `docs/tasks/<branch>.md`: one file of notes per task, named after its branch with `-` for `/`, such as `docs/tasks/fix-57-resume-space.md`. The user clears the conversation at any time, and the next one continues from this file alone. So update it before ending any turn that changed something or settled something: code written, checks run, a review, a commit, a push, a PR opened or merged, a decision by the user, or a task started, finished or blocked. Do not wait to be asked. Questions that changed nothing need no update.
+  - Say the task, the branch and worktree, what is done, what is uncommitted, unpushed or in an open PR, what waits for the user, and the exact next step. Point to the task's own plan if it has one, and update that too.
+  - Write only in your own task's file. Other sessions may be writing theirs at the same time.
+  - Replace what is outdated instead of adding to it. Once the task is finished, usually when its PR is merged, move what is still open to a GitHub issue, or tell the user if it is private. Then delete the file.
+  - Git ignores the folder, so it exists only on the user's computer. Create it if it is missing, and keep nothing there that others need.
+- `docs/MANUAL_TESTS.md`: what the user still has to try by hand. Add short steps and the expected result for anything a change leaves untested. Only the user's word ticks an item. All sessions share this file, so change only the entries for your own task. Git ignores it too, so create it if it is missing.
 - `docs/FINDINGS.md`: add what trying something showed that the code does not.
 - `docs/ROADMAP.md` and `docs/REAL_CLI_TESTS.md`: tick items only once they are verified working.
 - `docs/DECISIONS.md`: add an entry for any choice that would be costly to reverse.
@@ -60,7 +61,8 @@ Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs`
 ## Working in parallel
 
 - Use one worktree and branch per task. Before starting, run `git worktree list` and `gh pr list` to see what is already being worked on.
-- `docs/CURRENT_TASK.md` exists only in the main checkout. In a worktree, keep your own copy for your task, and put anything that must outlive the worktree in the PR or an issue.
+- `docs/tasks/` and `docs/MANUAL_TESTS.md` exist only in the main checkout, which is the first line of `git worktree list`. Read and write them there, also from a worktree.
+- Claude Code stops background sessions from editing the main checkout with their edit tools. The user allows shell commands for `docs/tasks/` and `docs/MANUAL_TESTS.md`, and for nothing else there.
 - Do not run `npm run test:window` or `npm run test:cli` while another session is running them.
 
 ## Known problems
