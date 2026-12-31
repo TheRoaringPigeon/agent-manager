@@ -76,7 +76,7 @@ Added on 2026-12-31, `new.test.mjs`: the New badge, for a watched reply, unwatch
 
 ### On GitHub
 
-Both jobs passed at the first try on 2026-12-31, each in under two minutes, with the tests running side by side.
+Both jobs passed at the first try on 2026-12-31, each in under two minutes, with the tests running side by side. In 6 runs of that commit, `e2e/alerts.test.mjs` failed once, because Windows gave its window the focus. The test now allows for that.
 
 **Watch for:** the tests keep the computer busy. On the user's, with 12 cores, three at once used all of them for about 14 seconds, up to half of that by Windows Defender. On GitHub's smaller runners that caused no failures so far.
 
