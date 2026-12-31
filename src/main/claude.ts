@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import type { Backend, Command } from './backend'
 import type { Result, Session, Snapshot, StartResult } from '../shared/sessions'
 import { parseSessions, parseStartedId, UNTITLED } from './parse'
-import { lastActive, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, lastReply, readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 const run = promisify(execFile)
 const TIMEOUT = 15_000
@@ -100,4 +100,4 @@ function cliMessage(error: unknown): string {
   return stderr || failureDetail(error)
 }
 
-export const claudeBackend: Backend = { readSessions, attachCommand, trustCommand, startSession, stopSession, lastActive, readSubagentOutput }
+export const claudeBackend: Backend = { readSessions, attachCommand, trustCommand, startSession, stopSession, lastActive, lastReply, readSubagentOutput }

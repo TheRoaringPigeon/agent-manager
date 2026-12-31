@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nested } from '../shared/subagents'
-import { lastActive, parseTranscript, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, lastReply, parseTranscript, readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 let projects: string
 let folder: string
@@ -43,6 +43,39 @@ it('knows when a session last wrote to its transcript', async () => {
   rmSync(path)
   expect(await lastActive('s-1', projects, now + 60_002)).toBeNull()
   expect(await lastActive('../s-1', projects)).toBeNull()
+})
+
+describe('lastReply', () => {
+  const write = (...lines: object[]) =>
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join(''))
+  const reply = (uuid: string) => ({ type: 'assistant', uuid, message: { content: [] } })
+
+  it('changes with a new reply, and not with anything else', async () => {
+    write({ type: 'user', uuid: 'u-1', message: { content: 'Say "assistant"' } })
+    expect(await lastReply('s-1', projects)).toBeNull()
+    write(reply('a-1'), reply('a-2'), { type: 'system', uuid: 's-1' })
+    expect(await lastReply('s-1', projects)).toBe('a-2')
+    write({ type: 'user', uuid: 'u-2' }, { type: 'last-prompt' })
+    expect(await lastReply('s-1', projects)).toBe('a-2')
+    write(reply('a-3'))
+    expect(await lastReply('s-1', projects)).toBe('a-3')
+  })
+
+  it('finds one far from the end of a long transcript', async () => {
+    write(reply('a-1'), ...Array.from({ length: 20 }, () => ({ type: 'user', message: { content: 'ü'.repeat(50_000) } })))
+    expect(await lastReply('s-1', projects)).toBe('a-1')
+  })
+
+  it('ignores a line that is still being written', async () => {
+    write(reply('a-1'))
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), '{"type":"assistant","uuid":"a-2","mess')
+    expect(await lastReply('s-1', projects)).toBe('a-1')
+  })
+
+  it('is null without a transcript', async () => {
+    expect(await lastReply('s-1', projects)).toBeNull()
+    expect(await lastReply('../s-1', projects)).toBeNull()
+  })
 })
 
 describe('readTitle', () => {

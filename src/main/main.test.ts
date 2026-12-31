@@ -16,7 +16,7 @@ vi.mock('node:child_process', () => ({
 }))
 
 const { readSubagents, readTitle } = vi.hoisted(() => ({ readSubagents: vi.fn(), readTitle: vi.fn() }))
-vi.mock('./subagents', () => ({ readSubagents, readTitle, readSubagentOutput: vi.fn(), lastActive: vi.fn() }))
+vi.mock('./subagents', () => ({ readSubagents, readTitle, readSubagentOutput: vi.fn(), lastActive: vi.fn(), lastReply: vi.fn() }))
 
 const base = { sessionId: 's', cwd: 'C:\\dev\\app', name: 'n' }
 const stateOf = (raw: object) => parseSessions(JSON.stringify([{ ...base, ...raw }]))[0]?.state

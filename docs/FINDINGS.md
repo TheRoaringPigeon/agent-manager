@@ -2,6 +2,15 @@
 
 What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
+## What issue #37 found (Claude Code 2.1.358, Windows)
+
+The real `claude.exe` in its own config folder, against a stand-in API. The question was whether the `uuid` of the transcript's last `assistant` entry can tell two results of one session apart. It can.
+
+- In 17 finished turns, that entry was already there when the list first said `done`, and its id was the same 8 seconds later. Those were plain replies, turns that ran a command and turns with a subagent.
+- A failed turn also leaves an `assistant` entry, marked `isApiErrorMessage`, with a new id each time. In 1 of 8 failures the list said `failed` about 0.2 seconds before the entry was there.
+- The id stayed the same when a failed or interrupted session was stopped and resumed without a message, and when Claude's background service was stopped and the session attached to again.
+- A session interrupted with Escape while it ran a command stayed `state: working`, with `status: idle`, also after it was stopped and resumed. One try.
+
 ## What the tech debt experiments found (Claude Code 2.1.358, Windows)
 
 The real `claude.exe` in its own config folder, against a stand-in API that answers almost at once. One try each, unless it says otherwise.

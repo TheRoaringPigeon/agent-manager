@@ -43,7 +43,7 @@ let viewing: string | null = null
 const backend = demo ? demoBackend : claudeBackend
 const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive.json'), backend.lastActive)
 const settings = new Settings(demo ? null : join(app.getPath('userData'), 'settings.json'))
-const results = new Results(demo ? null : join(app.getPath('userData'), 'seen.json'), LINGER, () => win?.isFocused() ?? false)
+const results = new Results(demo ? null : join(app.getPath('userData'), 'seen.json'), LINGER, () => win?.isFocused() ?? false, backend.lastReply)
 const alerts = new Alerts()
 const notices = new Notices()
 
@@ -69,7 +69,12 @@ function alertAbout(session: Session): void {
 
 const watcher = new SessionWatcher(
   async () => {
-    const snapshot = await archive.read(backend.readSessions)
+    const snapshot = await archive.read(async () => {
+      const list = await backend.readSessions()
+      if (list.ok) await results.loadReplies(list.sessions)
+      return list
+    })
+    // Nothing may be awaited from here on, or archiving a session meanwhile would be undone until the next read.
     return snapshot.ok ? { ok: true, sessions: results.mark(snapshot.sessions) } : snapshot
   },
   (snapshot) => {

@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { open, readdir, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Session } from '../shared/sessions'
@@ -71,18 +71,62 @@ export async function readTitle(sessionId: string, projects = PROJECTS): Promise
 const transcripts = new Map<string, { path: string } | { missingAt: number }>()
 const SEARCH_AGAIN = 60_000
 
-/**
- * When a session last wrote to its transcript, which it does even when resumed without a message. Null if it has none.
- * Asked for every archived session at every read, so it rarely searches the project folders.
- */
-export async function lastActive(sessionId: string, projects = PROJECTS, now = Date.now()): Promise<number | null> {
+/** A session's transcript, or null if it has none. Asked at every read, so it rarely searches the project folders. */
+async function findTranscript(sessionId: string, projects: string, now: number): Promise<{ path: string; size: number; mtimeMs: number } | null> {
   const key = join(projects, sessionId)
   const known = transcripts.get(key)
   if (known && 'missingAt' in known && now - known.missingAt < SEARCH_AGAIN) return null
   const path = known && 'path' in known ? known.path : await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
-  const active = path ? await stat(path).then((s) => s.mtimeMs, () => null) : null
-  transcripts.set(key, path && active !== null ? { path } : { missingAt: now })
-  return active
+  const found = path ? await stat(path).catch(() => null) : null
+  transcripts.set(key, path && found ? { path } : { missingAt: now })
+  return path && found ? { path, size: found.size, mtimeMs: found.mtimeMs } : null
+}
+
+/** When a session last wrote to its transcript, which it does even when resumed without a message. Null if it has none. */
+export async function lastActive(sessionId: string, projects = PROJECTS, now = Date.now()): Promise<number | null> {
+  return (await findTranscript(sessionId, projects, now))?.mtimeMs ?? null
+}
+
+/** The last reply found in each transcript, so that one is read again only once it has changed. */
+const replies = new Map<string, { size: number; mtimeMs: number; id: string | null }>()
+/** Transcripts get long, but the last reply is near the end. */
+const TAIL = 256 * 1024
+
+/**
+ * The id of the last thing Claude said in a session. Unlike the file's time, it stays the same when the session is
+ * stopped or resumed without a message. Also set for a failed turn, whose error is saved as a reply. Null if not known.
+ */
+export async function lastReply(sessionId: string, projects = PROJECTS, now = Date.now()): Promise<string | null> {
+  const found = await findTranscript(sessionId, projects, now)
+  if (!found) return null
+  const { path, size, mtimeMs } = found
+  const known = replies.get(path)
+  if (known?.size === size && known.mtimeMs === mtimeMs) return known.id
+  try {
+    const id = await findLastReply(path, size)
+    replies.set(path, { size, mtimeMs, id })
+    return id
+  } catch {
+    return null
+  }
+}
+
+async function findLastReply(path: string, size: number): Promise<string | null> {
+  const file = await open(path)
+  try {
+    for (let length = Math.min(TAIL, size); ; length = Math.min(length * 4, size)) {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, size - length)
+      // The first line may be cut off, and is then skipped like one that is still being written.
+      for (const line of buffer.toString('utf8', 0, bytesRead).split('\n').reverse()) {
+        // Checked first, because parsing every line is slow.
+        const item = line.includes('"assistant"') ? parseLine(line) : null
+        if (item?.type === 'assistant' && text(item.uuid)) return text(item.uuid)
+      }
+      if (length === size) return null
+    }
+  } finally {
+    await file.close()
+  }
 }
 
 interface Found {
