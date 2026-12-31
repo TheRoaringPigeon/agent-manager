@@ -18,6 +18,7 @@ out/
 /docs/INSTALLER.md
 /docs/TECH_DEBT.md
 /docs/MANUAL_TESTS.md
+/pr-review.md
 
 # Secrets and local settings
 .env
