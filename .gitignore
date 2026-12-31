@@ -15,6 +15,7 @@ release/
 
 # Notes on the work in hand, kept on each computer
 /docs/CURRENT_TASK.md
+/docs/TECH_DEBT.md
 
 # Secrets and local settings
 .env
