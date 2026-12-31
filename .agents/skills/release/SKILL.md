@@ -49,4 +49,4 @@ If it fails, read `gh run view <id> --log-failed`.
 
 Keep older releases and their files. An update downloads only what changed, and may need the `.blockmap` of the version it replaces.
 
-Update `docs/CURRENT_TASK.md`, and give the user the link.
+Move what is still open to GitHub issues, delete the release's notes in `docs/tasks/`, and give the user the link.
