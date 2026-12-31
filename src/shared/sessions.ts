@@ -21,6 +21,10 @@ export interface Session {
   waitingFor: string | null
   /** When the session started, in epoch milliseconds. */
   startedAt: number | null
+  /** The Git branch it last worked on. Null if there is none or it is not known. */
+  branch: string | null
+  /** The id of the model that last replied, such as `claude-opus-5-6`. Null if not known. */
+  model: string | null
   /** Oldest first. */
   subagents: Subagent[]
 }

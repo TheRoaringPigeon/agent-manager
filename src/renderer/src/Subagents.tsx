@@ -9,11 +9,21 @@ const STATES: Record<Subagent['state'], { label: string; tone: string }> = {
 
 const REFRESH = 2_000
 
-export function SubagentList({ subagents, openId, onOpen }: { subagents: Subagent[]; openId: string | null; onOpen: (id: string) => void }) {
+export function SubagentList({ subagents, openId, over, onOpen }: {
+  subagents: Subagent[]
+  openId: string | null
+  /** True to cover part of the terminal instead of taking space beside it. */
+  over: boolean
+  onOpen: (id: string) => void
+}) {
+  const list = useRef<HTMLUListElement>(null)
+  // Tab cannot get here from the terminal, which keeps that key.
+  useEffect(() => { if (over) list.current!.querySelector('button')?.focus() }, [over])
+
   return (
-    <aside className="subagents" aria-label="Subagents">
+    <aside className={`subagents${over ? ' over' : ''}`} aria-label="Subagents">
       <h3>Subagents <span className="count">{subagents.length}</span></h3>
-      <ul>
+      <ul ref={list}>
         {nested(subagents).map(({ subagent, depth }) => (
           <li key={subagent.id} style={{ marginLeft: Math.min(depth, 4) * 14 }}>
             <button aria-pressed={subagent.id === openId} title={subagent.description} onClick={() => onOpen(subagent.id)}>

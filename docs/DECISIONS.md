@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-30: Session details are a strip, not a side panel
+Branch, model, folder and the IDE button are in a row under an open session's header, and only subagents have a panel. The user chose this over one panel for both, and over a rail of icons that opens one at a time. The details are always in view, at the cost of two or three terminal lines. Long values are cut off, with the whole text in a tooltip.
+
+In windows narrower than 980 pixels, the subagents list starts hidden and opens over the terminal, so the terminal keeps its size and about 78 columns at the minimum width. In wider ones it is beside the terminal, and the app remembers whether the user hid it.
+
+The branch and model come from Claude's transcripts, not from Git, because the session's branch then matches what Claude worked on. The cost is that a switch shows only once Claude writes something after it.
+
 ## 2026-12-30: New means finished and not opened since
 A session gets the New badge when it finishes or fails, and loses it when the user opens it here or it starts working again. Finished work causes no alert, so the badge is how the user finds it. The app remembers in `seen.json`, so work that finishes while the app is closed is new at the next start. The first time ever, nothing is new.
 

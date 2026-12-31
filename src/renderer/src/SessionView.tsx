@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { columnFor } from '../../shared/columns'
 import type { Session } from '../../shared/sessions'
-import { labelFor } from '../../shared/labels'
+import { labelFor, modelName } from '../../shared/labels'
 import { Modal } from './Modal'
 import { OpenInIde } from './OpenInIde'
 import { SubagentList, SubagentView } from './Subagents'
@@ -12,6 +12,10 @@ import { TerminalPane } from './TerminalPane'
  * and a click meant for Archive cannot stop. Windows counts clicks up to half a second apart.
  */
 const SWAP_DELAY = 1_000
+
+/** Narrower than this, a list beside the terminal would leave it fewer than about 80 columns. */
+const NARROW = matchMedia('(max-width: 979px)')
+const LIST_HIDDEN = 'subagents-hidden'
 
 /** One session, open over the board. `session` is missing until a new one is first listed, or once it is gone. */
 export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
@@ -52,6 +56,22 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
   const subagent = subagents.find((s) => s.id === subagentId)
   const watching = subagent !== undefined
   const main = useRef<HTMLDivElement>(null)
+  const [narrow, setNarrow] = useState(NARROW.matches)
+  // Beside the terminal, the list stays as the user left it. Over the terminal, it is only opened for a moment.
+  const [listHidden, setListHidden] = useState(() => localStorage.getItem(LIST_HIDDEN) !== null)
+  const [listOver, setListOver] = useState(false)
+  const listToggle = useRef<HTMLButtonElement>(null)
+  const listShown = subagents.length > 0 && (narrow ? listOver : !listHidden)
+  const covering = narrow && listShown
+
+  useEffect(() => {
+    const onChange = () => {
+      setNarrow(NARROW.matches)
+      setListOver(false)
+    }
+    NARROW.addEventListener('change', onChange)
+    return () => NARROW.removeEventListener('change', onChange)
+  }, [])
 
   // Once the list agrees, it is followed again, because the session may be resumed from somewhere else.
   const listedAsEnded = gone || session?.live === false
@@ -89,6 +109,10 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
       } else if (event.repeat && event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
         // Holding Enter on Stop would go on to press Resume, which gets focus next.
         event.preventDefault()
+      } else if (covering && event.key === 'Escape') {
+        event.preventDefault()
+        setListOver(false)
+        listToggle.current!.focus()
       } else if (watching && event.key === 'Escape') {
         // Goes back to the session instead of closing it, wherever focus is.
         event.preventDefault()
@@ -97,7 +121,7 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, watching])
+  }, [onClose, watching, covering])
 
   const name = session?.name ?? (id === null ? 'Session ended' : listedName ?? 'New session')
   const connect = () => {
@@ -105,6 +129,12 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
     setEnded(false)
     setStopped(false)
     setAttempt((n) => n + 1)
+  }
+  const toggleList = () => {
+    if (narrow) return setListOver(!listOver)
+    if (listHidden) localStorage.removeItem(LIST_HIDDEN)
+    else localStorage.setItem(LIST_HIDDEN, 'true')
+    setListHidden(!listHidden)
   }
   const stop = async () => {
     if (id === null) return
@@ -136,9 +166,10 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
         <span className="out-of-date" role="status">{outOfDate ? 'Status may be out of date'
           // Once the terminal has ended, the footer says it.
           : gone && !ended && 'No longer listed by Claude'}</span>
-        <h2>{name}</h2>
-        <span className="path">{session?.cwd}</span>
-        {session && <OpenInIde cwd={session.cwd} onProblem={setIdeProblem} />}
+        <h2 title={name}>{name}</h2>
+        {subagents.length > 0 && (
+          <button ref={listToggle} onClick={toggleList}>{listShown ? 'Hide subagents' : `Subagents ${subagents.length}`}</button>
+        )}
         {/* The keys make these separate buttons, so focus does not pass from one to the other. While its terminal is open
             the session is either ending or resuming, and Archive only holds the place. */}
         {id !== null && !gone && (live
@@ -146,10 +177,22 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
           : <button key="archive" className="stop" onClick={() => void archive()} disabled={!settled || !ended || archiving}>Archive</button>)}
         <button onClick={onClose} title="Close (Ctrl+Shift+W). The session keeps running.">Close</button>
       </header>
+      {/* Always present and equally tall, so that the terminal keeps its size when the session is no longer listed. */}
+      <div className="strip">
+        {session && <>
+          <dl>
+            {session.branch && <Detail label="Branch" value={session.branch} />}
+            {session.model && <Detail label="Model" value={modelName(session.model)} title={session.model} />}
+            <Detail label="Folder" value={session.cwd} />
+          </dl>
+          <OpenInIde cwd={session.cwd} onProblem={setIdeProblem} />
+        </>}
+      </div>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {ideProblem && <p className="problem" role="alert">{ideProblem}</p>}
       <div className="columns">
-        <div className="main" ref={main}>
+        {/* Focus can also get here by key, or go to Resume. The terminal keeps Escape, so that would not close the list. */}
+        <div className="main" ref={main} onPointerDown={() => setListOver(false)} onFocus={() => setListOver(false)}>
           {/* The terminal stays open and keeps its size behind a subagent's output. */}
           <div className="terminal-area" inert={watching}>
             {id === null && <p className="elsewhere">{session
@@ -173,8 +216,16 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
             </footer>
           )}
         </div>
-        {subagents.length > 0 && <SubagentList subagents={subagents} openId={subagentId} onOpen={setSubagentId} />}
+        {listShown && <SubagentList
+          subagents={subagents} openId={subagentId} over={covering}
+          onOpen={(id) => { setSubagentId(id); setListOver(false) }}
+        />}
       </div>
     </Modal>
   )
+}
+
+/** The title is for reading a value that is cut off. */
+function Detail({ label, value, title = value }: { label: string; value: string; title?: string }) {
+  return <div className={`detail-${label.toLowerCase()}`}><dt>{label}</dt><dd title={title}>{value}</dd></div>
 }

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nested } from '../shared/subagents'
-import { lastActive, lastReply, parseTranscript, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, lastReply, parseTranscript, readDetails, readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 let projects: string
 let folder: string
@@ -30,18 +30,16 @@ beforeEach(() => {
 afterEach(() => rmSync(projects, { recursive: true, force: true }))
 
 it('knows when a session last wrote to its transcript', async () => {
-  const now = Date.now()
-  expect(await lastActive('s-1', projects, now)).toBeNull()
+  expect(await lastActive('s-1', projects)).toBeNull()
   const path = join(projects, 'C--dev-app', 's-1.jsonl')
   writeFileSync(path, '{}')
   utimesSync(path, 1_000, 1_000)
-  // Not searched for at every read, but found in the end.
-  expect(await lastActive('s-1', projects, now + 3_000)).toBeNull()
-  expect(await lastActive('s-1', projects, now + 60_000)).toBe(1_000_000)
+  // Found at the first read after it appears.
+  expect(await lastActive('s-1', projects)).toBe(1_000_000)
   utimesSync(path, 2_000, 2_000)
-  expect(await lastActive('s-1', projects, now + 60_001)).toBe(2_000_000)
+  expect(await lastActive('s-1', projects)).toBe(2_000_000)
   rmSync(path)
-  expect(await lastActive('s-1', projects, now + 60_002)).toBeNull()
+  expect(await lastActive('s-1', projects)).toBeNull()
   expect(await lastActive('../s-1', projects)).toBeNull()
 })
 
@@ -72,9 +70,49 @@ describe('lastReply', () => {
     expect(await lastReply('s-1', projects)).toBe('a-1')
   })
 
+  it('finds the first one, even if the details were read just before there was a transcript', async () => {
+    expect(await readDetails('s-1', projects)).toEqual({ branch: null, model: null })
+    write(reply('a-1'))
+    expect(await lastReply('s-1', projects)).toBe('a-1')
+  })
+
   it('is null without a transcript', async () => {
     expect(await lastReply('s-1', projects)).toBeNull()
     expect(await lastReply('../s-1', projects)).toBeNull()
+  })
+})
+
+describe('readDetails', () => {
+  const write = (...lines: object[]) =>
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join(''))
+  const user = (gitBranch: string, content = 'Hi') => ({ type: 'user', gitBranch, message: { content } })
+  const reply = (gitBranch: string, model: string) => ({ type: 'assistant', gitBranch, message: { model, content: [] } })
+
+  it('follows the last branch and model', async () => {
+    write(user('main'))
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'main', model: null })
+    write(reply('main', 'claude-opus-5-6'), user('feat/search'))
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'feat/search', model: 'claude-opus-5-6' })
+    write(reply('feat/search', 'claude-haiku-5-5'), { type: 'last-prompt' })
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'feat/search', model: 'claude-haiku-5-5' })
+  })
+
+  it('takes neither from what Claude Code writes when there is none', async () => {
+    write(reply('main', 'claude-opus-5-6'), reply('HEAD', '<synthetic>'))
+    expect(await readDetails('s-1', projects)).toEqual({ branch: null, model: 'claude-opus-5-6' })
+  })
+
+  it('finds the model far from the end, and keeps it when more is written', async () => {
+    const long = () => Array.from({ length: 10 }, () => user('main', 'x'.repeat(50_000)))
+    write(reply('main', 'claude-opus-5-6'), ...long())
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'main', model: 'claude-opus-5-6' })
+    write(...long())
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'main', model: 'claude-opus-5-6' })
+  })
+
+  it('knows nothing without a transcript', async () => {
+    expect(await readDetails('s-1', projects)).toEqual({ branch: null, model: null })
+    expect(await readDetails('../s-1', projects)).toEqual({ branch: null, model: null })
   })
 })
 
