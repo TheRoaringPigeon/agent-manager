@@ -1,14 +1,16 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../shared/sessions'
-import { Alerts } from './alerts'
+import { Alerts, Notices } from './alerts'
 
 const session = (rest: Partial<Session> = {}): Session => ({
   sessionId: 'a', id: '0000000a', name: 'n', cwd: 'C:\\dev', state: 'working', live: true, archived: false,
-  waitingFor: null, startedAt: null, subagents: [], ...rest
+  isNew: false,
+  waitingFor: null, startedAt: null, branch: null, model: null, subagents: [], ...rest
 })
 const asks = session({ state: 'blocked', waitingFor: 'input needed' })
 const wantsPermission = session({ state: 'blocked', waitingFor: 'permission prompt' })
 const ended = session({ state: 'blocked', live: false })
+const idle = session({ state: 'blocked' })
 
 let alerts: Alerts
 /** Which reads caused an alert. */
@@ -34,7 +36,6 @@ describe('Alerts', () => {
   })
 
   it('ignores a new session without a prompt', () => {
-    const idle = session({ state: 'blocked' })
     alerts.next([])
     expect(reads(idle, session(), asks)).toEqual([false, false, true])
   })
@@ -70,5 +71,91 @@ describe('Alerts', () => {
   it('alerts about a waiting session in a normal terminal, whether or not it says why', () => {
     const elsewhere = { id: null, state: 'blocked' } as const
     expect(reads(session({ id: null }), session(elsewhere), session(elsewhere))).toEqual([false, true, false])
+  })
+
+  it('alerts about the first question after the user resumes a session', () => {
+    // Waiting since before the app started, and waiting since an alert about the same reason.
+    for (const before of [[ended], [session(), asks, ended]]) {
+      alerts = new Alerts()
+      reads(...before)
+      alerts.resumed('0000000a')
+      // It may be listed as not running for a moment longer.
+      expect(reads(ended, idle, asks, asks)).toEqual([false, false, true, false])
+    }
+  })
+
+  it('tells two entries of one conversation apart', () => {
+    const done = session({ id: '0000000b', state: 'done' })
+    alerts.next([done, session()])
+    expect(alerts.next([done, asks])).toEqual([asks])
+    for (const list of [[done, asks], [asks, done], [done, asks]]) expect(alerts.next(list)).toEqual([])
+  })
+})
+
+describe('Notices', () => {
+  const failed = session({ state: 'failed', live: false })
+  const other = session({ id: '0000000b' })
+  let notices: Notices
+  /** Lists a notification and gives its close(). */
+  const add = (about: Session) => {
+    const close = vi.fn()
+    notices.add(about, { close })
+    return close
+  }
+  beforeEach(() => { notices = new Notices() })
+
+  it('keeps one for each session', () => {
+    const first = add(asks)
+    const second = add(wantsPermission)
+    const others = add({ ...asks, id: other.id })
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).not.toHaveBeenCalled()
+    expect(others).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['works again', asks, [session()]],
+    ['is done', asks, [session({ state: 'done' })]],
+    ['has failed instead', asks, [failed]],
+    ['is gone', asks, [other]],
+    ['runs again after it failed', failed, [session()]]
+  ])('closes it once the session %s', (_name, about, list) => {
+    const close = add(about)
+    notices.update(list, [])
+    notices.update(list, [])
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('closes it when the session asks something else, even if that is not shown', () => {
+    const close = add(asks)
+    notices.update([wantsPermission], [wantsPermission])
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('keeps it while the session still waits or is failed, also while Claude restarts its process', () => {
+    const waiting = add(asks)
+    for (const read of [asks, ended, idle, asks]) notices.update([read], [])
+    expect(waiting).not.toHaveBeenCalled()
+    notices = new Notices()
+    const failure = add(failed)
+    notices.update([failed, other], [other])
+    expect(failure).not.toHaveBeenCalled()
+  })
+
+  it('closes it when the user opens that session, not another or the board', () => {
+    const close = add(asks)
+    notices.close(null)
+    notices.close('0000000b')
+    expect(close).not.toHaveBeenCalled()
+    notices.close('0000000a')
+    notices.close('0000000a')
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('closes all that are listed when the app ends', () => {
+    const closes = [add(asks), add({ ...asks, id: other.id })]
+    notices.closeAll()
+    notices.closeAll()
+    for (const close of closes) expect(close).toHaveBeenCalledOnce()
   })
 })

@@ -1,3 +1,4 @@
+import { modelName } from './labels'
 import { describe, expect, it } from 'vitest'
 import { COLUMNS, columnFor, FALLBACK, visibleColumns, type Column } from './columns'
 import type { Session } from './sessions'
@@ -5,7 +6,7 @@ import { timeAgo } from './time'
 import { groupByFolder } from './workspaces'
 
 const session = (cwd: string, startedAt = 0): Session =>
-  ({ sessionId: `${cwd}${startedAt}`, id: null, name: 'x', cwd, state: 'done', live: true, archived: false, waitingFor: null, startedAt, subagents: [] })
+  ({ sessionId: `${cwd}${startedAt}`, id: null, name: 'x', cwd, state: 'done', live: true, archived: false, isNew: false, waitingFor: null, startedAt, branch: null, model: null, subagents: [] })
 
 describe('columns', () => {
   it('puts each state in the agreed column', () => {
@@ -48,4 +49,12 @@ it('describes elapsed time', () => {
   expect(timeAgo(0, 59 * minute)).toBe('59m ago')
   expect(timeAgo(0, 60 * minute)).toBe('1h ago')
   expect(timeAgo(0, 48 * 60 * minute)).toBe('2d ago')
+})
+
+it('names a model in words, and leaves an id it does not know alone', () => {
+  expect(modelName('claude-opus-5-6')).toBe('Opus 5.6')
+  expect(modelName('claude-haiku-4-5-20251001')).toBe('Haiku 4.5')
+  expect(modelName('claude-opus-5')).toBe('Opus 5')
+  expect(modelName('claude-3-5-sonnet-20241022')).toBe('claude-3-5-sonnet-20241022')
+  expect(modelName('my-own-model')).toBe('my-own-model')
 })

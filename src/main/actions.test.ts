@@ -6,7 +6,7 @@ import { parseStartedId } from './parse'
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 
 const listed: Session = {
-  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, archived: false, waitingFor: null, startedAt: null,
+  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, archived: false, isNew: false, waitingFor: null, startedAt: null, branch: null, model: null,
   subagents: [{ id: 'a1', parentId: null, type: 'Explore', description: 'd', state: 'working' }]
 }
 // The latest read failed, but folders from the last good one still count.
@@ -20,6 +20,8 @@ const backend = {
   trustCommand: vi.fn((cwd: string) => ({ file: 'claude.exe', args: ['/exit'], cwd })),
   startSession: vi.fn(async () => ({ ok: true as const, id: '0000000b' })),
   stopSession: vi.fn(async () => ({ ok: true as const })),
+  lastActive: vi.fn(async () => null),
+  lastReply: vi.fn(async () => null),
   readSubagentOutput: vi.fn(async () => null)
 }
 const ides = { list: () => [{ id: 'vscode', name: 'VS Code' }], open: vi.fn(async () => ({ ok: true as const })) }
@@ -28,6 +30,7 @@ const refresh = vi.fn()
 const archive = { set: vi.fn() }
 const settings = { alerts: true, setAlerts: vi.fn() }
 const onViewing = vi.fn()
+const onResume = vi.fn()
 const watcher = { latest: failed as Snapshot, sessions: [listed], refresh, setArchived: vi.fn() }
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
 
@@ -35,9 +38,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   handlers = new Map()
   watcher.latest = failed
+  watcher.sessions = [listed]
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, archive, ides, settings, terminal, watcher, onViewing, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, archive, ides, settings, terminal, watcher, onViewing, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
@@ -129,10 +133,15 @@ describe('actions', () => {
 
   it('archives a session only if Claude says now that it is not running', async () => {
     const answers = (next: Snapshot) => backend.readSessions.mockResolvedValueOnce(next)
-    for (const next of [failed, { ok: true, sessions: [] }, { ok: true, sessions: [listed] }] satisfies Snapshot[]) {
+    for (const next of [failed, { ok: true, sessions: [] }] satisfies Snapshot[]) {
       answers(next)
-      expect(await call(CHANNELS.archive, '0000000a')).toMatchObject({ ok: false })
+      const refusal = await call(CHANNELS.archive, '0000000a')
+      expect(refusal).toMatchObject({ ok: false })
+      expect(refusal).not.toHaveProperty('running')
     }
+    // Only this refusal says so, because the page then offers Stop again.
+    answers({ ok: true, sessions: [listed] })
+    expect(await call(CHANNELS.archive, '0000000a')).toMatchObject({ ok: false, running: true })
     expect(await call(CHANNELS.archive, '--help')).toMatchObject({ ok: false })
     expect(archive.set).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()
@@ -164,6 +173,20 @@ describe('actions', () => {
     expect(watcher.setArchived).not.toHaveBeenCalled()
     expect(call(CHANNELS.restore, '0000000a')).toEqual({ ok: true })
     expect(watcher.setArchived).toHaveBeenCalledExactlyOnceWith('s', false)
+  })
+
+  it('says that a session is resumed only if it was not running and its terminal opened', () => {
+    call(CHANNELS.terminalOpen, '0000000a', size)
+    // A new session may not be listed yet.
+    call(CHANNELS.terminalOpen, '0000000b', size)
+    watcher.sessions = [{ ...listed, live: false }]
+    terminal.open.mockReturnValueOnce({ ok: false, detail: 'x' } as never)
+    expect(call(CHANNELS.terminalOpen, '0000000a', size)).toEqual({ ok: false, detail: 'x' })
+    backend.attachCommand.mockReturnValueOnce({ error: 'x' } as never)
+    expect(call(CHANNELS.terminalOpen, '0000000a', size)).toEqual({ ok: false, detail: 'x' })
+    expect(onResume).not.toHaveBeenCalled()
+    expect(call(CHANNELS.terminalOpen, '0000000a', size)).toEqual({ ok: true })
+    expect(onResume).toHaveBeenCalledExactlyOnceWith('0000000a')
   })
 
   it('opens and stops a session', async () => {

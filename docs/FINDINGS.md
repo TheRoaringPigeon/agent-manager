@@ -30,6 +30,29 @@ The code is in `spikes/fake-api/`.
 - Claude writes a folder for each session in `%TEMP%\claude`, outside `CLAUDE_CONFIG_DIR`, and leaves it there. `CLAUDE_CODE_TMPDIR` moves it.
 - Two copies of the app with different `--user-data-dir` folders ran side by side, each with its own lock. A second copy with the same folder quit at once. With `CLAUDE_CONFIG_DIR` set, they listed only that folder's sessions.
 
+## What issue #37 found (Claude Code 2.1.358, Windows)
+
+The real `claude.exe` in its own config folder, against a stand-in API. The question was whether the `uuid` of the transcript's last `assistant` entry can tell two results of one session apart. It can.
+
+- In 17 finished turns, that entry was already there when the list first said `done`, and its id was the same 8 seconds later. Those were plain replies, turns that ran a command and turns with a subagent.
+- A failed turn also leaves an `assistant` entry, marked `isApiErrorMessage`, with a new id each time. In 1 of 8 failures the list said `failed` about 0.2 seconds before the entry was there.
+- The id stayed the same when a failed or interrupted session was stopped and resumed without a message, and when Claude's background service was stopped and the session attached to again.
+- A session interrupted with Escape while it ran a command stayed `state: working`, with `status: idle`, also after it was stopped and resumed. One try.
+
+## What the tech debt experiments found (Claude Code 2.1.358, Windows)
+
+The real `claude.exe` in its own config folder, against a stand-in API that answers almost at once. One try each, unless it says otherwise.
+
+- A new session had a `status` within half a second, in four tries.
+- When the process of a working session was ended from outside, it stayed `state: working` without a `status` for about 10 seconds. Then Claude started it again and it finished. What a shutdown of Windows does was not tried.
+- When the process of a waiting session was ended, Claude started it again after about 10 seconds. It was then listed as `working` for about 0.2 seconds before it was waiting again. A real API may make that longer.
+- A failed session is `state: failed`, `status: idle`. Stopping it leaves `failed` and removes `status`.
+- A normal terminal session with a question has `status: waiting` and `waitingFor: input needed`, as background ones do, but no `state` or `id`. In its first moment it has no `status` either.
+- Resuming a running background session in a normal terminal as well did not list it twice.
+- The transcript's last `assistant` entry kept its id when the session was attached to, stopped and resumed without a message, and changed with a new reply. The file's time also changes when a session is stopped or resumed, so it does not tell whether there is a new reply.
+- The last write after `claude stop` came within 0.1 seconds.
+- A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Claude's own cleanup was not seen: making the transcript 60 days old and running `claude -p` did not remove it.
+
 ## What alerts found (Windows 11, Electron 45)
 
 - Windows accepts notifications from the app without an installer or a Start menu shortcut, as long as it calls `setAppUserModelId`. Windows reported them as enabled and kept them in its notification history.
@@ -86,7 +109,7 @@ The code is in `spikes/fake-api/`.
 
 ## What the IDE step found
 
-- electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. It also sets `ELECTRON_EXEC_PATH`, which makes another electron-vite project run this project's Electron. npm puts `node_modules/.bin` of this project and of every folder above it first on PATH, and describes the project in `npm_` variables. `src/main/environment.ts` removes all of these at startup.
+- electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. It also sets `ELECTRON_EXEC_PATH`, which makes another electron-vite project run this project's Electron. npm puts `node_modules/.bin` of this project and of every folder above it first on PATH, and describes the project in `npm_` variables. If the user chose no editor, it sets `EDITOR` to Notepad. `src/main/environment.ts` removes all of these at startup.
 - Only VS Code was tested for real. Cursor, Windsurf and VS Code Insiders are listed too, but were not installed here.
 
 ## What trying archive commands found (Claude Code 2.1.358, Windows)
@@ -95,9 +118,18 @@ The code is in `spikes/fake-api/`.
 - `claude --bg --resume <session-id>` brings it back with the same ids, but running and `state: blocked`, so it would show under Needs you. It must run in the session's own folder.
 - Stopping it again at once gives `state: stopped` and loses its name. The original state, such as `done`, is not brought back.
 - Resuming a conversation that does not exist does not fail. It makes an empty session with that id.
+- After a session that had finished was resumed and stopped again, `claude agents` said exactly the same about it as before. Even `startedAt`, which changes while it runs, was the old one again.
+- Its transcript was written to every time, also when it was resumed without a message. Restarting Claude's background service did not touch it. A session that never got a message has no transcript.
 
 ## What missing names found (Claude Code 2.1.358, Windows)
 
 - A session started without a prompt gets its title in the transcript during the first reply, as an `ai-title` line. In the one session looked at, `claude agents` had a `name` only from the second message. The app uses the title until then.
 - The later name can be worded slightly differently from the title.
 - A session that never got a message has neither, nor a transcript, so it stays "Untitled session".
+
+## What the details strip found (Claude Code on Windows, 2026-12-30)
+
+- Lines in a session's transcript have a `gitBranch`, and replies have the model's id in `message.model`. After `git checkout -b` inside a session, the lines that followed had the new branch.
+- `gitBranch` was `HEAD` in some transcripts. The app takes it as no branch.
+- Messages that Claude Code writes itself, such as errors, have `<synthetic>` as their model.
+- Two listed sessions had no transcript at all, so nothing is known about their branch or model.

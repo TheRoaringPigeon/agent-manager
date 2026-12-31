@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-31: Features go into `development`, releases come from `main`
+Feature branches start from `development` and are merged back into it. It is merged into `main` only once it is thoroughly tested, and releases are built from `main` by GitHub Actions. The user chose this because the installed app will offer each release as an update, so what reaches `main` must be safe to install. The costs are one more merge for each release, and that a fix reaches installed apps only with the next one.
+
+## 2026-12-30: Session details are a strip, not a side panel
+Branch, model, folder and the IDE button are in a row under an open session's header, and only subagents have a panel. The user chose this over one panel for both, and over a rail of icons that opens one at a time. The details are always in view, at the cost of two or three terminal lines. Long values are cut off, with the whole text in a tooltip.
+
+In windows narrower than 980 pixels, the subagents list starts hidden and opens over the terminal, so the terminal keeps its size and about 78 columns at the minimum width. In wider ones it is beside the terminal, and the app remembers whether the user hid it.
+
+The branch and model come from Claude's transcripts, not from Git, because the session's branch then matches what Claude worked on. The cost is that a switch shows only once Claude writes something after it.
+
+## 2026-12-30: New means finished and not opened since
+A session gets the New badge when it finishes or fails, and loses it when the user opens it here or it starts working again. Finished work causes no alert, so the badge is how the user finds it. The app remembers in `seen.json`, so work that finishes while the app is closed is new at the next start. The first time ever, nothing is new.
+
+Not marked: what the user stopped, and sessions in another terminal, because opening those here does not show their result. A result listed within 5 seconds after the user closes the session counts as seen, because the list is a few seconds behind. The cost is that work finishing within those 5 seconds may get no badge, however long it took.
+
+`seen.json` keeps the id of the reply that was seen, so a follow-up is new even if the app never saw the session working on it, such as when the app is closed right after the prompt. That id comes from Claude's own transcript, an internal format. If it cannot be read, such a follow-up gets no badge, and nothing else changes. The cost is that a reply the user watched arrive gets a badge at the next start if they closed the app before it read the list again, about 3 seconds.
+
 ## 2026-12-30: CI runs on GitHub's own Windows runners
 They are free for public repos and start clean each time. A self-hosted runner was considered, perhaps with Docker, and rejected: on a public repo, a stranger's pull request could run code on the user's computer, and Linux containers cannot run the window tests. The costs are that they may be slower than the user's computer, and that failures there can be harder to look into. The plan is in `docs/REAL_CLI_TESTS.md`.
 
@@ -32,9 +49,9 @@ The app keeps its own list of archived sessions, in `archive.json` in its data f
 
 How it behaves, as the user decided:
 - A session must be stopped first, in a separate step. Once it is, Archive takes the place of the Stop button. The app also asks Claude again, and refuses to archive a session that is still running.
-- When Stop turns into Archive while the session is open, Archive stays disabled for one second, so that a double click cannot do both. Focus does not move from one to the other.
+- When Stop turns into Archive while the session is open, Archive stays disabled for one second, so that a double click cannot do both. The same goes for Stop when it takes the place of Archive, because the session was resumed, here or somewhere else: a click meant for Archive would otherwise interrupt its work without asking. Focus does not move from one to the other.
 - There is no confirmation. After archiving, the board shows "Archived" with Undo. It stays until it is dismissed or the user does something else, and never expires by itself.
-- An archived session that starts running again, such as from a terminal, returns to the board by itself, so nothing runs unseen.
+- An archived session that starts running again, such as from a terminal, returns to the board by itself, so nothing runs unseen. So does one that ran and stopped again between two reads or while the app was closed. Claude's list does not show that, so `archive.json` keeps when each session was archived, and the app compares that with the session's transcript at every read. The first 10 seconds after archiving do not count, because Claude may still be writing its last lines.
 
 Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. What an archived session does then has not been seen.
 

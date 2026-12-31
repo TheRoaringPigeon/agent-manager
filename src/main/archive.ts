@@ -2,31 +2,42 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Snapshot } from '../shared/sessions'
 
+/** Claude may still write a session's last lines just after it has stopped. */
+const SETTLING = 10_000
+
 /**
  * Remembers which sessions the user archived. Claude knows nothing about this: they stay in its own
  * list, and the board leaves them out.
  */
 export class Archive {
-  private ids = new Set<string>()
+  /** When each session was archived, in epoch milliseconds. */
+  private ids = new Map<string, number>()
   /** False while the saved list exists but cannot be read. Saving then would erase it. */
   private loaded = false
 
   /** The demo has no file, so it forgets. */
-  constructor(private readonly file: string | null) {
+  constructor(
+    private readonly file: string | null,
+    /** When a session last did something, in epoch milliseconds. Null if that is not known. */
+    private readonly lastActive: (sessionId: string) => Promise<number | null> = async () => null
+  ) {
     this.tryLoad()
   }
 
   /** Throws if the list cannot be read or saved, and then nothing has changed. */
   set(sessionId: string, archived: boolean): void {
     this.load()
-    const ids = new Set(this.ids)
-    if (archived) ids.add(sessionId)
+    const ids = new Map(this.ids)
+    if (archived) ids.set(sessionId, Date.now())
     else ids.delete(sessionId)
     this.save(ids)
     this.ids = ids
   }
 
-  /** Reads sessions and marks the archived ones. One that is running again stops being archived, so nothing runs unseen. */
+  /**
+   * Reads sessions and marks the archived ones. One that is running again, or did so since the last read or while
+   * the app was closed, stops being archived, so nothing runs unseen.
+   */
   async read(readSessions: () => Promise<Snapshot>): Promise<Snapshot> {
     // Until this works, archived sessions show on the board.
     this.tryLoad()
@@ -37,14 +48,31 @@ export class Archive {
     for (const { live, sessionId } of snapshot.sessions) {
       if (live && before.has(sessionId) && this.ids.has(sessionId)) this.forget(sessionId)
     }
+    await this.forgetActive(snapshot.sessions.map((s) => s.sessionId))
     return { ok: true, sessions: snapshot.sessions.map((s) => ({ ...s, archived: this.ids.has(s.sessionId) })) }
+  }
+
+  /** Claude's list does not say that a session ran and stopped again between two reads. */
+  private async forgetActive(listed: string[]): Promise<void> {
+    await Promise.all(listed.filter((id) => this.ids.has(id)).map(async (id) => {
+      const active = await this.lastActive(id)
+      const archivedAt = this.ids.get(id)
+      if (active !== null && archivedAt !== undefined && active > archivedAt + SETTLING) this.forget(id)
+    }))
   }
 
   /** Something else may have the file open for a moment, so this is tried again until it works. */
   private load(): void {
     if (this.loaded) return
-    this.ids = new Set(this.file ? readList(this.file) : [])
+    const { ids, old } = this.file ? readList(this.file) : { ids: new Map<string, number>(), old: false }
+    this.ids = ids
     this.loaded = true
+    if (!old) return
+    try {
+      this.save(ids)
+    } catch {
+      // The next change saves it.
+    }
   }
 
   private tryLoad(): void {
@@ -56,7 +84,7 @@ export class Archive {
   }
 
   private forget(sessionId: string): void {
-    this.ids = new Set(this.ids)
+    this.ids = new Map(this.ids)
     this.ids.delete(sessionId)
     try {
       this.save(this.ids)
@@ -66,29 +94,33 @@ export class Archive {
   }
 
   /** Replaces the file in one step, so that a crash cannot leave half a list. */
-  private save(ids: Set<string>): void {
+  private save(ids: Map<string, number>): void {
     if (!this.file) return
     mkdirSync(dirname(this.file), { recursive: true })
-    writeFileSync(`${this.file}.new`, JSON.stringify([...ids], null, 2))
+    writeFileSync(`${this.file}.new`, JSON.stringify(Object.fromEntries(ids), null, 2))
     renameSync(`${this.file}.new`, this.file)
   }
 }
 
 /** Throws if there is a list that cannot be read. A missing one is empty. A damaged one is kept under another name. */
-function readList(file: string): string[] {
+function readList(file: string): { ids: Map<string, number>; old: boolean } {
   let content: string
   try {
     content = readFileSync(file, 'utf8')
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return { ids: new Map(), old: false }
     throw new Error('The list of archived sessions cannot be read right now.', { cause: error })
   }
   try {
-    const ids: unknown = JSON.parse(content)
-    if (Array.isArray(ids)) return ids.filter((id) => typeof id === 'string')
+    const saved: unknown = JSON.parse(content)
+    // Older versions saved only the ids. When those were archived is unknown, so they count from now.
+    if (Array.isArray(saved)) return { ids: new Map(saved.filter((id) => typeof id === 'string').map((id) => [id, Date.now()])), old: true }
+    if (typeof saved === 'object' && saved !== null && Object.values(saved).every((at) => typeof at === 'number')) {
+      return { ids: new Map(Object.entries(saved)), old: false }
+    }
   } catch {
     // Not JSON, so damaged too.
   }
   renameSync(file, `${file}.damaged`)
-  return []
+  return { ids: new Map(), old: false }
 }

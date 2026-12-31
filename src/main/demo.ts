@@ -16,8 +16,11 @@ const session = (n: number, folder: string, name: string, rest: Partial<Session>
   state: 'done',
   live: true,
   archived: false,
+  isNew: false,
   waitingFor: null,
   startedAt: startedAt - n * 17 * 60_000,
+  branch: 'main',
+  model: 'claude-opus-5-6',
   subagents: [],
   ...rest
 })
@@ -28,6 +31,7 @@ const subagent = (id: string, type: string, description: string, state: Subagent
 let sessions: Session[] = [
   session(1, 'recipe-box', 'Add search to the recipe list', {
     state: 'working',
+    branch: 'feat/recipe-search',
     subagents: [
       subagent('a1', 'Explore', 'Find where recipes are loaded', 'finished'),
       subagent('a2', 'general-purpose', 'Build the search box', 'working'),
@@ -36,13 +40,13 @@ let sessions: Session[] = [
     ]
   }),
   session(2, 'recipe-box', 'Choose a database', { state: 'blocked', waitingFor: 'input needed' }),
-  session(3, 'recipe-box', 'Fix the broken image upload on large photos taken with a phone', {}),
+  session(3, 'recipe-box', 'Fix the broken image upload on large photos taken with a phone', { branch: 'fix/128-image-upload-fails-on-large-photos-taken-with-a-phone' }),
   session(4, 'weather-station', 'Read the humidity sensor', { state: 'blocked', waitingFor: 'permission prompt' }),
   session(5, 'weather-station', 'Chart daily rainfall', { state: 'failed' }),
   session(6, 'Weather-Station', 'Explain the logging setup', {
     state: 'working', id: null, subagents: [subagent('b1', 'Explore', 'List every log file', 'finished')]
   }),
-  session(7, 'notes', 'Tidy up old notes', { state: 'stopped', live: false }),
+  session(7, 'notes', 'Tidy up old notes', { state: 'stopped', live: false, branch: null, model: 'claude-haiku-5-5' }),
   session(8, 'notes', 'Session with a state we do not know', { state: 'unknown' })
 ]
 
@@ -60,7 +64,8 @@ const OUTPUT: SubagentEntry[] = [
 
 /**
  * Stands in for Claude in a real terminal: repeats each line, and closes on "exit". After "ask" the session soon needs
- * the user, to try alerts. It runs on its own, so it reports that by creating a file.
+ * the user, to try alerts. After "work" it works and soon finishes, to try the New badge. It runs on its own, so it
+ * reports both by creating a file.
  */
 const PRETEND_CLAUDE = `
   const { stdin, stdout } = process
@@ -76,7 +81,7 @@ const PRETEND_CLAUDE = `
         stdout.write(' / ')
       } else if (key === '\\r') {
         if (line === 'exit') process.exit()
-        if (line === 'ask') require('node:fs').writeFileSync(process.argv[2], '')
+        if (line === 'ask' || line === 'work') require('node:fs').writeFileSync(process.argv[2] + line, '')
         stdout.write('\\r\\nYou said: ' + line + '\\r\\n> ')
         line = ''
       } else if (key >= ' ') { line += key; stdout.write(key) }
@@ -97,9 +102,9 @@ const PRETEND_TRUST = `
 `
 /** Claude refuses to start here for a reason the trust prompt cannot solve. */
 const DEMO_HOME = 'C:\\Users\\demo'
-const asked = (id: string) => join(tmpdir(), `agent-manager-demo-${process.pid}-ask-${id}`)
+const said = (id: string) => join(tmpdir(), `agent-manager-demo-${process.pid}-${id}-`)
 /** Leaves time to close the session or switch to another program first. */
-const ASK_DELAY = 3_000
+const REPLY_DELAY = 3_000
 const SAID_YES = join(tmpdir(), `agent-manager-demo-${process.pid}`)
 let trustsNotes = false
 
@@ -110,15 +115,24 @@ const node = process.env.npm_node_execpath ?? 'node.exe'
 export const demoBackend: Backend = {
   async readSessions() {
     for (const { id } of sessions) {
-      if (!id || !existsSync(asked(id))) continue
-      rmSync(asked(id))
-      setTimeout(() => change(id, { state: 'blocked', waitingFor: 'input needed' }), ASK_DELAY)
+      if (!id) continue
+      const told = (word: string) => {
+        const file = said(id) + word
+        if (!existsSync(file)) return false
+        rmSync(file)
+        return true
+      }
+      if (told('ask')) setTimeout(() => change(id, { state: 'blocked', waitingFor: 'input needed' }), REPLY_DELAY)
+      if (told('work')) {
+        change(id, { state: 'working', waitingFor: null })
+        setTimeout(() => change(id, { state: 'done' }), REPLY_DELAY)
+      }
     }
     return { ok: true, sessions }
   },
   attachCommand(id) {
     change(id, { live: true })
-    return { file: node, args: ['-e', PRETEND_CLAUDE, id, asked(id)] }
+    return { file: node, args: ['-e', PRETEND_CLAUDE, id, said(id)] }
   },
   trustCommand: (cwd) => ({ file: node, args: ['-e', PRETEND_TRUST, cwd, SAID_YES] }),
   async startSession(cwd) {
@@ -132,9 +146,11 @@ export const demoBackend: Backend = {
     if (cwd === DEMO_HOME) return { ok: false, detail: 'Workspace not trusted. The home directory is trusted one session at a time.' }
     const n = sessions.length + 1
     const id = n.toString(16).padStart(8, '0')
-    sessions = [...sessions, { ...session(n, '', 'New session', { state: 'blocked' }), id, cwd, startedAt: Date.now() }]
+    sessions = [...sessions, { ...session(n, '', 'New session', { state: 'blocked', branch: null, model: null }), id, cwd, startedAt: Date.now() }]
     return { ok: true, id }
   },
+  lastActive: async () => null,
+  lastReply: async () => null,
   async readSubagentOutput(_sessionId, subagentId, size) {
     // The working one does another step every second.
     const seconds = subagentId === 'a2' ? Math.floor((Date.now() - startedAt) / 1000) : 0

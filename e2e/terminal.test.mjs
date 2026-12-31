@@ -149,7 +149,7 @@ await checkWindow(async ({ app, page, shot }) => {
     webContents.send = (channel, ...args) => { if (channel !== 'sessions:changed') send(channel, ...args) }
     globalThis.readsWorkAgain = (snapshot) => { webContents.send = send; send('sessions:changed', snapshot) }
   })
-  const note = view.getByRole('status')
+  const note = view.locator('.out-of-date')
   await note.getByText('Status may be out of date').waitFor()
   assert.equal(await boxHeight(), before)
   await shot('session-out-of-date')

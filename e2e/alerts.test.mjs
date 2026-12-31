@@ -1,5 +1,8 @@
 // Checks when a waiting session causes a notification, and that clicking it opens the session. No real ones are shown.
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { checkWindow } from './launch.mjs'
 
 await checkWindow(async ({ app, page, shot }) => {
@@ -9,14 +12,29 @@ await checkWindow(async ({ app, page, shot }) => {
   const close = () => view.getByRole('button', { name: 'Close' }).click()
   const alertSwitch = page.getByRole('switch', { name: 'Alerts' })
   const shown = () => app.evaluate(() => globalThis.shown.map((n) => [n.title, n.body]))
+  /** Which of the shown ones were closed, in that order. Waits for the last of them. */
+  const closedAre = async (...expected) => {
+    const closed = () => app.evaluate(() => globalThis.closed.map((n) => globalThis.shown.indexOf(n)))
+    for (let i = 0; i < 50 && (await closed()).length < expected.length; i++) await page.waitForTimeout(200)
+    assert.deepEqual(await closed(), expected)
+  }
   const setFocused = (focused) => app.evaluate(({ BrowserWindow }, value) => {
     BrowserWindow.getAllWindows()[0].isFocused = () => value
   }, focused)
   await app.evaluate(({ BrowserWindow, Notification }) => {
     globalThis.shown = []
+    globalThis.closed = []
     globalThis.flashes = []
     Notification.prototype.show = function () { globalThis.shown.push(this) }
-    BrowserWindow.getAllWindows()[0].flashFrame = (on) => { globalThis.flashes.push(on) }
+    Notification.prototype.close = function () { globalThis.closed.push(this) }
+    const win = BrowserWindow.getAllWindows()[0]
+    win.flashFrame = (on) => { globalThis.flashes.push(on) }
+    // As in Windows, where a click on a notification brings the window to the front.
+    win.focus = () => {
+      if (win.isFocused()) return
+      win.isFocused = () => true
+      win.emit('focus')
+    }
   })
   /** Makes an open demo session need the user, about 3 seconds later. */
   const ask = async (name, resume = false) => {
@@ -48,11 +66,13 @@ await checkWindow(async ({ app, page, shot }) => {
   // Getting focus turns flashing off, so only turning it on counts.
   assert.ok(!(await app.evaluate(() => globalThis.flashes)).includes(true), 'a window in front does not flash')
 
-  // Clicking it replaces the open session.
+  // Clicking it replaces the open session, and takes it off the list.
+  await closedAre()
   await app.evaluate(() => globalThis.shown[0].emit('click'))
   await view.getByRole('heading', { name: upload }).waitFor()
   await view.getByText('Demo terminal for 00000003').waitFor()
   assert.equal(await view.count(), 1)
+  await closedAre(0)
   await close()
 
   // Clicking one while a new session starts leaves the new one running, and shows the one clicked.
@@ -87,6 +107,25 @@ await checkWindow(async ({ app, page, shot }) => {
   await page.waitForTimeout(300)
   assert.equal((await shown()).length, 3)
   assert.equal(await app.evaluate(() => globalThis.flashes.at(-1)), true)
+  // Coming back to the open session shows what it asked. The one about the session not opened stays.
+  await closedAre(0)
+  await setFocused(true)
+  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].emit('focus') })
+  await closedAre(0, 2)
+  await setFocused(false)
+  await close()
+
+  // Clicking one in the background leaves the one about the session that was open, which the user has not seen.
+  await ask('Session with a state we do not know')
+  await view.getByText('Asked you a question').waitFor()
+  await page.waitForTimeout(300)
+  assert.equal((await shown()).length, 4)
+  await closedAre(0, 2)
+  await app.evaluate(() => globalThis.shown[1].emit('click'))
+  await view.getByRole('heading', { name: 'New session' }).waitFor()
+  await page.waitForTimeout(300)
+  await closedAre(0, 2, 1)
+  await setFocused(false)
   await close()
 
   // Turned off, nothing is shown.
@@ -94,11 +133,15 @@ await checkWindow(async ({ app, page, shot }) => {
   await shot('alerts-on')
   await alertSwitch.click()
   await page.waitForFunction(() => !document.querySelector('[role=switch]').checked)
+  // One from before is still closed when its session no longer waits, as if it was answered in another terminal.
+  const demo = await app.evaluate(() => process.pid)
+  writeFileSync(join(tmpdir(), `agent-manager-demo-${demo}-00000008-work`), '')
+  await closedAre(0, 2, 1, 3)
   await ask('Add search to the recipe list')
   await close()
   await waits('Add search to the recipe list')
   await page.waitForTimeout(300)
-  assert.equal((await shown()).length, 3)
+  assert.equal((await shown()).length, 4)
 
   // The choice survives a reload. Saving it can fail, and then the switch stays as it was.
   await page.reload()

@@ -7,7 +7,7 @@ import { Archive } from './archive'
 import { SessionWatcher } from './watcher'
 
 const session = (sessionId: string, live = false): Session => ({
-  sessionId, id: null, name: 'n', cwd: 'C:\\dev', state: 'done', live, archived: false, waitingFor: null, startedAt: null, subagents: []
+  sessionId, id: null, name: 'n', cwd: 'C:\\dev', state: 'done', live, archived: false, isNew: false, waitingFor: null, startedAt: null, branch: null, model: null, subagents: []
 })
 const reads = (...sessions: Session[]) => async (): Promise<Snapshot> => ({ ok: true, sessions })
 const archivedIn = (snapshot: Snapshot) => snapshot.ok && snapshot.sessions.filter((s) => s.archived).map((s) => s.sessionId)
@@ -36,6 +36,62 @@ describe('Archive', () => {
     expect(archivedIn(await new Archive(file).read(reads(session('a'))))).toEqual([])
   })
 
+  it('puts back a session that ran and stopped while the app was closed', async () => {
+    new Archive(file).set('ran', true)
+    new Archive(file).set('rested', true)
+    new Archive(file).set('settling', true)
+    new Archive(file).set('silent', true)
+    const now = Date.now()
+    const active: Record<string, number> = { ran: now + 60_000, rested: now - 60_000, settling: now + 2_000 }
+    const lastActive = vi.fn(async (id: string) => active[id] ?? null)
+    const all = reads(...['ran', 'rested', 'settling', 'silent', 'other'].map((id) => session(id)))
+    const archive = new Archive(file, lastActive)
+    expect(archivedIn(await archive.read(all))).toEqual(['rested', 'settling', 'silent'])
+    expect(archivedIn(await new Archive(file).read(all))).toEqual(['rested', 'settling', 'silent'])
+    // One on the board is not looked up.
+    expect(lastActive.mock.calls.flat().sort()).toEqual(['ran', 'rested', 'settling', 'silent'])
+  })
+
+  it('puts back a session that ran and stopped between two reads', async () => {
+    let active = Date.now() - 60_000
+    const archive = new Archive(file, async () => active)
+    archive.set('a', true)
+    const read = async () => archivedIn(await archive.read(reads(session('a'))))
+    expect([await read(), await read()]).toEqual([['a'], ['a']])
+    active = Date.now() + 60_000
+    expect(await read()).toEqual([])
+    expect(archivedIn(await new Archive(file).read(reads(session('a'))))).toEqual([])
+  })
+
+  it('looks again after a failed read, and keeps one archived again meanwhile', async () => {
+    new Archive(file).set('a', true)
+    let archive: Archive
+    archive = new Archive(file, async () => {
+      const active = Date.now() + 60_000
+      vi.setSystemTime(active + 1)
+      archive.set('a', true)
+      return active
+    })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      await archive.read(async () => ({ ok: false, error: 'list-failed', detail: 'x' }))
+      expect(archivedIn(await archive.read(reads(session('a'))))).toEqual(['a'])
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ a: Date.now() })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reads a list saved by an older version, and counts from now', async () => {
+    new Archive(file).set('x', true)
+    writeFileSync(file, '["a"]')
+    const before = Date.now()
+    expect(archivedIn(await new Archive(file, async () => before - 1).read(reads(session('a'))))).toEqual(['a'])
+    expect(JSON.parse(readFileSync(file, 'utf8')).a).toBeGreaterThanOrEqual(before)
+    // From then on it is noticed.
+    expect(archivedIn(await new Archive(file, async () => before + 60_000).read(reads(session('a'))))).toEqual([])
+  })
+
   it('ignores a read that began before the session was archived', async () => {
     const archive = new Archive(file)
     const snapshot = await archive.read(async () => {
@@ -47,7 +103,7 @@ describe('Archive', () => {
 
   it('starts empty if its file is damaged, and keeps the file', async () => {
     new Archive(file).set('a', true)
-    for (const damaged of ['["a"', '{"a":1}']) {
+    for (const damaged of ['["a"', '{"a":"x"}', 'null']) {
       writeFileSync(file, damaged)
       expect(archivedIn(await new Archive(file).read(reads(session('a'))))).toEqual([])
       expect(readFileSync(`${file}.damaged`, 'utf8')).toBe(damaged)

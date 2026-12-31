@@ -15,10 +15,16 @@ export interface Session {
   live: boolean
   /** True if the user took it off the board. Only this app knows, not Claude. */
   archived: boolean
+  /** True if it finished or failed and the user has not opened it since. Only this app knows, not Claude. */
+  isNew: boolean
   /** Why a blocked session is waiting, in Claude's words. */
   waitingFor: string | null
   /** When the session started, in epoch milliseconds. */
   startedAt: number | null
+  /** The Git branch it last worked on. Null if there is none or it is not known. */
+  branch: string | null
+  /** The id of the model that last replied, such as `claude-opus-5-6`. Null if not known. */
+  model: string | null
   /** Oldest first. */
   subagents: Subagent[]
 }
@@ -34,6 +40,11 @@ export type StartResult =
   | { ok: true; id: string }
   /** `untrusted` if Claude wants the user to trust the folder first. */
   | { ok: false; detail: string; untrusted?: boolean }
+
+export type ArchiveResult =
+  | { ok: true }
+  /** `running` if that is why it was refused. */
+  | { ok: false; detail: string; running?: boolean }
 
 export interface Ide {
   id: string
@@ -84,7 +95,7 @@ export interface AgentManagerApi {
   /** Ends the session but keeps its conversation. Opening its terminal resumes it. */
   stopSession(id: string): Promise<Result>
   /** Takes a session off the board. Refused while it is running. */
-  archiveSession(id: string): Promise<Result>
+  archiveSession(id: string): Promise<ArchiveResult>
   /** Puts an archived session back on the board, without starting it. */
   restoreSession(id: string): Promise<Result>
   /** Asks the user for a folder. Null if they cancel. */

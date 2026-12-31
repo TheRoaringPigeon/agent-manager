@@ -8,10 +8,11 @@ import { groupByFolder } from '../shared/workspaces'
 import { claudeBackend } from './claude'
 import { demoBackend, demoIdes } from './demo'
 import { addActions } from './actions'
-import { Alerts } from './alerts'
+import { Alerts, Notices } from './alerts'
 import { Archive } from './archive'
 import { removeLauncherVariables } from './environment'
 import { installedIdes } from './ides'
+import { Results } from './results'
 import { Settings } from './settings'
 import { Terminal } from './terminal'
 import { SessionWatcher } from './watcher'
@@ -29,6 +30,8 @@ app.setAppUserModelId(demo ? 'agent-manager.demo' : 'agent-manager')
 // The demo reads from memory, so it can be quick, which keeps the window tests short.
 const VISIBLE_DELAY = demo ? 300 : 3_000
 const HIDDEN_DELAY = 10_000
+/** Covers one wait between reads, and the moment Claude takes to say that a session has finished. */
+const LINGER = demo ? 500 : 5_000
 
 const page = join(__dirname, '../renderer/index.html')
 const pageUrl = devUrl ?? pathToFileURL(page).href
@@ -38,11 +41,11 @@ let win: BrowserWindow | null = null
 let viewing: string | null = null
 
 const backend = demo ? demoBackend : claudeBackend
-const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive.json'))
+const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive.json'), backend.lastActive)
 const settings = new Settings(demo ? null : join(app.getPath('userData'), 'settings.json'))
+const results = new Results(demo ? null : join(app.getPath('userData'), 'seen.json'), LINGER, () => win?.isFocused() ?? false, backend.lastReply)
 const alerts = new Alerts()
-/** The latest one for each session. Clicks on one that is no longer referenced would be lost. */
-const notifications = new Map<string, Notification>()
+const notices = new Notices()
 
 function alertAbout(session: Session): void {
   const key = viewKey(session)
@@ -52,27 +55,49 @@ function alertAbout(session: Session): void {
   const notification = new Notification({ title: session.name, body: `${labelFor(session)}\n${folder}` })
   notification.on('click', () => {
     if (!win) return
+    // The page opens it only after the window has focus. Until then the session open before would count as seen.
+    setViewing(key)
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
     win.webContents.send(CHANNELS.viewOpen, key)
   })
-  notifications.set(session.sessionId, notification)
+  notices.add(session, notification)
   notification.show()
   if (!win.isFocused()) win.flashFrame(true)
 }
 
 const watcher = new SessionWatcher(
-  () => archive.read(backend.readSessions),
+  async () => {
+    const snapshot = await archive.read(async () => {
+      const list = await backend.readSessions()
+      if (list.ok) await results.loadReplies(list.sessions)
+      return list
+    })
+    // Nothing may be awaited from here on, or archiving a session meanwhile would be undone until the next read.
+    return snapshot.ok ? { ok: true, sessions: results.mark(snapshot.sessions) } : snapshot
+  },
   (snapshot) => {
     win?.webContents.send(CHANNELS.changed, snapshot)
     if (!snapshot.ok) return
     // Asked even when alerts are off, so that turning them on brings up nothing old.
     const news = alerts.next(snapshot.sessions)
+    notices.update(snapshot.sessions, news)
     if (settings.alerts) news.forEach(alertAbout)
   },
   () => (win?.isVisible() && !win.isMinimized() ? VISIBLE_DELAY : HIDDEN_DELAY)
 )
+
+const setViewing = (key: string | null) => {
+  viewing = key
+  results.setViewing(key)
+}
+
+/** The user may have just seen a result, or what a notification was about. */
+const updateSeen = () => {
+  if (win?.isFocused()) notices.close(viewing)
+  watcher.update((sessions) => results.mark(sessions))
+}
 
 const terminal = new Terminal({
   data: (id, data) => win?.webContents.send(CHANNELS.terminalData, id, data),
@@ -104,7 +129,10 @@ function createWindow(): void {
   win.on('page-title-updated', (event) => event.preventDefault())
   // While minimized the next read may be a long wait away.
   win.on('restore', () => watcher.refresh())
-  win.on('focus', () => win?.flashFrame(false))
+  win.on('focus', () => {
+    win?.flashFrame(false)
+    updateSeen()
+  })
   // A reloaded page opens its terminal again, which redraws it.
   win.webContents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) terminal.close()
@@ -112,6 +140,8 @@ function createWindow(): void {
   win.on('closed', () => {
     win = null
     terminal.close()
+    // Windows would keep them, but nothing would answer a click.
+    notices.closeAll()
   })
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(page)
@@ -138,7 +168,12 @@ if (!demo && !app.requestSingleInstanceLock()) {
     if (win?.isMinimized()) win.restore()
     win?.focus()
   })
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing: (key) => { viewing = key } })
+  const onViewing = (key: string | null) => {
+    setViewing(key)
+    updateSeen()
+  }
+  const onResume = (id: string) => alerts.resumed(id)
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing, onResume })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()

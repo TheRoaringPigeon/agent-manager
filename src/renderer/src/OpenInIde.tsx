@@ -21,12 +21,16 @@ export function OpenInIde({ cwd, onProblem }: { cwd: string; onProblem: (problem
     <span className="ide">
       <button onClick={() => void open()}>Open in {ide.name}</button>
       {ides.length > 1 && (
-        <select
-          aria-label="IDE to open folders in" value={ide.id}
-          onChange={({ target }) => { localStorage.setItem(CHOICE, target.value); setChoice(target.value) }}
-        >
-          {ides.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select>
+        // Only an arrow, because the button already names the choice.
+        <span className="ide-choice">
+          <select
+            aria-label="IDE to open folders in" value={ide.id}
+            onChange={({ target }) => { localStorage.setItem(CHOICE, target.value); setChoice(target.value) }}
+          >
+            {ides.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          <svg aria-hidden="true" viewBox="0 0 18 18"><path d="M5 7.5l4 4 4-4" /></svg>
+        </span>
       )}
     </span>
   )

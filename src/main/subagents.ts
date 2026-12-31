@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { open, readdir, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Session } from '../shared/sessions'
@@ -6,7 +6,7 @@ import type { Subagent, SubagentEntry, SubagentOutput } from '../shared/subagent
 
 // Claude Code's own files, whose format may change without notice. Only this file knows about it.
 // `~/.claude` is the default place, and CLAUDE_CONFIG_DIR replaces it:
-//   ~/.claude/projects/<project>/<session id>.jsonl                           what the session did, and its title
+//   ~/.claude/projects/<project>/<session id>.jsonl                           what the session did, its title, branch and model
 //   ~/.claude/projects/<project>/<session id>/subagents/agent-<id>.meta.json  what it is
 //   ~/.claude/projects/<project>/<session id>/subagents/agent-<id>.jsonl      what it did
 
@@ -71,6 +71,116 @@ export async function readTitle(sessionId: string, projects = PROJECTS): Promise
   } catch {
     return null
   }
+}
+
+/** Where each session's transcript was found. */
+const transcripts = new Map<string, string>()
+
+/**
+ * A session's transcript, or null if it has none. That is not remembered, because a new session gets one with its first
+ * message, and a reply missed then would later cost it the New badge.
+ */
+async function findTranscript(sessionId: string, projects: string): Promise<{ path: string; size: number; mtimeMs: number } | null> {
+  const key = join(projects, sessionId)
+  const path = transcripts.get(key) ?? await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
+  const found = path ? await stat(path).catch(() => null) : null
+  if (!path || !found) {
+    transcripts.delete(key)
+    return null
+  }
+  transcripts.set(key, path)
+  return { path, size: found.size, mtimeMs: found.mtimeMs }
+}
+
+/** When a session last wrote to its transcript, which it does even when resumed without a message. Null if it has none. */
+export async function lastActive(sessionId: string, projects = PROJECTS): Promise<number | null> {
+  return (await findTranscript(sessionId, projects))?.mtimeMs ?? null
+}
+
+/** The last reply found in each transcript, so that one is read again only once it has changed. */
+const replies = new Map<string, { size: number; mtimeMs: number; id: string | null }>()
+/** Transcripts get long, but the last reply is near the end. */
+const TAIL = 256 * 1024
+
+/**
+ * The id of the last thing Claude said in a session. Unlike the file's time, it stays the same when the session is
+ * stopped or resumed without a message. Also set for a failed turn, whose error is saved as a reply. Null if not known.
+ */
+export async function lastReply(sessionId: string, projects = PROJECTS): Promise<string | null> {
+  const found = await findTranscript(sessionId, projects)
+  if (!found) return null
+  const { path, size, mtimeMs } = found
+  const known = replies.get(path)
+  if (known?.size === size && known.mtimeMs === mtimeMs) return known.id
+  try {
+    const id = await findLastReply(path, size)
+    replies.set(path, { size, mtimeMs, id })
+    return id
+  } catch {
+    return null
+  }
+}
+
+async function findLastReply(path: string, size: number): Promise<string | null> {
+  let id: string | null = null
+  await readBackwards(path, size, size, (line) => {
+    // Checked first, because parsing every line is slow.
+    const item = line.includes('"assistant"') ? parseLine(line) : null
+    if (item?.type === 'assistant') id = text(item.uuid)
+    return id !== null
+  })
+  return id
+}
+
+/** Gives each line to `found`, last one first, until that returns true. Lines may be given again as it reads further back, up to `limit` bytes. */
+async function readBackwards(path: string, size: number, limit: number, found: (line: string) => boolean): Promise<void> {
+  const file = await open(path)
+  try {
+    for (let length = Math.min(TAIL, size); ; length = Math.min(length * 4, size)) {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, size - length)
+      // The first line may be cut off, and is then skipped like one that is still being written.
+      if (buffer.toString('utf8', 0, bytesRead).split('\n').reverse().some(found) || length >= Math.min(limit, size)) return
+    }
+  } finally {
+    await file.close()
+  }
+}
+
+type Details = Pick<Session, 'branch' | 'model'>
+const details = new Map<string, Details & { size: number; mtimeMs: number }>()
+
+/**
+ * The Git branch and the model as of a session's last messages. A switch shows once something is written after it.
+ * Null for what is not known, and for the branch if the folder is not in a repo or no branch is checked out.
+ */
+export async function readDetails(sessionId: string, projects = PROJECTS): Promise<Details> {
+  const found = await findTranscript(sessionId, projects)
+  if (!found) return { branch: null, model: null }
+  const { path, size, mtimeMs } = found
+  const known = details.get(path)
+  if (known?.size === size && known.mtimeMs === mtimeMs) return { branch: known.branch, model: known.model }
+  let branch: string | undefined
+  let model: string | undefined
+  try {
+    // Only the first read looks far back. Later ones keep what is known if the end does not say.
+    await readBackwards(path, size, known ? TAIL : size, (line) => {
+      // Checked first, because parsing every line is slow.
+      const item = line.includes('"gitBranch"') || line.includes('"assistant"') ? parseLine(line) : null
+      if (typeof item?.gitBranch === 'string') branch ??= item.gitBranch
+      // Claude Code's own messages, such as errors, name a model like "<synthetic>".
+      const by = item?.type === 'assistant' && isObject(item.message) ? text(item.message.model) : null
+      if (by && !by.startsWith('<')) model ??= by
+      return branch !== undefined && model !== undefined
+    })
+  } catch {
+    return { branch: known?.branch ?? null, model: known?.model ?? null }
+  }
+  const next = {
+    branch: branch === undefined ? known?.branch ?? null : branch === 'HEAD' ? null : branch || null,
+    model: model ?? known?.model ?? null
+  }
+  details.set(path, { ...next, size, mtimeMs })
+  return next
 }
 
 interface Found {

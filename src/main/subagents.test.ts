@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nested } from '../shared/subagents'
-import { parseTranscript, projectsFolder, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, lastReply, parseTranscript, projectsFolder, readDetails, readSubagentOutput, readSubagents, readTitle } from './subagents'
 
 let projects: string
 let folder: string
@@ -33,6 +33,93 @@ it('looks for transcripts where Claude keeps them', () => {
   expect(projectsFolder({}, 'home')).toBe(join('home', '.claude', 'projects'))
   expect(projectsFolder({ CLAUDE_CONFIG_DIR: '' }, 'home')).toBe(join('home', '.claude', 'projects'))
   expect(projectsFolder({ CLAUDE_CONFIG_DIR: 'elsewhere' }, 'home')).toBe(join('elsewhere', 'projects'))
+})
+
+it('knows when a session last wrote to its transcript', async () => {
+  expect(await lastActive('s-1', projects)).toBeNull()
+  const path = join(projects, 'C--dev-app', 's-1.jsonl')
+  writeFileSync(path, '{}')
+  utimesSync(path, 1_000, 1_000)
+  // Found at the first read after it appears.
+  expect(await lastActive('s-1', projects)).toBe(1_000_000)
+  utimesSync(path, 2_000, 2_000)
+  expect(await lastActive('s-1', projects)).toBe(2_000_000)
+  rmSync(path)
+  expect(await lastActive('s-1', projects)).toBeNull()
+  expect(await lastActive('../s-1', projects)).toBeNull()
+})
+
+describe('lastReply', () => {
+  const write = (...lines: object[]) =>
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join(''))
+  const reply = (uuid: string) => ({ type: 'assistant', uuid, message: { content: [] } })
+
+  it('changes with a new reply, and not with anything else', async () => {
+    write({ type: 'user', uuid: 'u-1', message: { content: 'Say "assistant"' } })
+    expect(await lastReply('s-1', projects)).toBeNull()
+    write(reply('a-1'), reply('a-2'), { type: 'system', uuid: 's-1' })
+    expect(await lastReply('s-1', projects)).toBe('a-2')
+    write({ type: 'user', uuid: 'u-2' }, { type: 'last-prompt' })
+    expect(await lastReply('s-1', projects)).toBe('a-2')
+    write(reply('a-3'))
+    expect(await lastReply('s-1', projects)).toBe('a-3')
+  })
+
+  it('finds one far from the end of a long transcript', async () => {
+    write(reply('a-1'), ...Array.from({ length: 20 }, () => ({ type: 'user', message: { content: 'ü'.repeat(50_000) } })))
+    expect(await lastReply('s-1', projects)).toBe('a-1')
+  })
+
+  it('ignores a line that is still being written', async () => {
+    write(reply('a-1'))
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), '{"type":"assistant","uuid":"a-2","mess')
+    expect(await lastReply('s-1', projects)).toBe('a-1')
+  })
+
+  it('finds the first one, even if the details were read just before there was a transcript', async () => {
+    expect(await readDetails('s-1', projects)).toEqual({ branch: null, model: null })
+    write(reply('a-1'))
+    expect(await lastReply('s-1', projects)).toBe('a-1')
+  })
+
+  it('is null without a transcript', async () => {
+    expect(await lastReply('s-1', projects)).toBeNull()
+    expect(await lastReply('../s-1', projects)).toBeNull()
+  })
+})
+
+describe('readDetails', () => {
+  const write = (...lines: object[]) =>
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join(''))
+  const user = (gitBranch: string, content = 'Hi') => ({ type: 'user', gitBranch, message: { content } })
+  const reply = (gitBranch: string, model: string) => ({ type: 'assistant', gitBranch, message: { model, content: [] } })
+
+  it('follows the last branch and model', async () => {
+    write(user('main'))
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'main', model: null })
+    write(reply('main', 'claude-opus-5-6'), user('feat/search'))
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'feat/search', model: 'claude-opus-5-6' })
+    write(reply('feat/search', 'claude-haiku-5-5'), { type: 'last-prompt' })
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'feat/search', model: 'claude-haiku-5-5' })
+  })
+
+  it('takes neither from what Claude Code writes when there is none', async () => {
+    write(reply('main', 'claude-opus-5-6'), reply('HEAD', '<synthetic>'))
+    expect(await readDetails('s-1', projects)).toEqual({ branch: null, model: 'claude-opus-5-6' })
+  })
+
+  it('finds the model far from the end, and keeps it when more is written', async () => {
+    const long = () => Array.from({ length: 10 }, () => user('main', 'x'.repeat(50_000)))
+    write(reply('main', 'claude-opus-5-6'), ...long())
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'main', model: 'claude-opus-5-6' })
+    write(...long())
+    expect(await readDetails('s-1', projects)).toEqual({ branch: 'main', model: 'claude-opus-5-6' })
+  })
+
+  it('knows nothing without a transcript', async () => {
+    expect(await readDetails('s-1', projects)).toEqual({ branch: null, model: null })
+    expect(await readDetails('../s-1', projects)).toEqual({ branch: null, model: null })
+  })
 })
 
 describe('readTitle', () => {

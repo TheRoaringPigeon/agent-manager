@@ -17,6 +17,10 @@ export interface Backend {
   trustCommand(cwd: string): Command | { error: string }
   startSession(cwd: string): Promise<StartResult>
   stopSession(id: string): Promise<Result>
+  /** When a session last did something, in epoch milliseconds. Null if that is not known. */
+  lastActive(sessionId: string): Promise<number | null>
+  /** An id that changes only when Claude says something new in the session. Null if it is not known. */
+  lastReply(sessionId: string): Promise<string | null>
   /** Null if the subagent's transcript still has the size given. */
   readSubagentOutput(sessionId: string, subagentId: string, size: number): Promise<SubagentOutput | null>
 }

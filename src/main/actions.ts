@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron'
-import { CHANNELS, TRUST_TERMINAL, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
+import { CHANNELS, TRUST_TERMINAL, type ArchiveResult, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
 import type { Archive } from './archive'
 import type { Backend } from './backend'
 import type { Ides } from './ides'
@@ -17,6 +17,8 @@ interface Parts {
   chooseFolder: () => Promise<string | null>
   /** Called with what the page shows. See setViewing. */
   onViewing: (key: string | null) => void
+  /** Called with the short id once opening a terminal resumes a session that was not running. */
+  onResume: (id: string) => void
 }
 
 /** Only short ids, because the CLI would also accept names and options. */
@@ -34,7 +36,7 @@ function isSize(value: unknown): value is TerminalSize {
 const refused = (detail: string) => ({ ok: false, detail }) as const
 
 /** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
-export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, settings, watcher, terminal, chooseFolder, onViewing }: Parts): void {
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, settings, watcher, terminal, chooseFolder, onViewing, onResume }: Parts): void {
   const chosen = new Set<string>()
   const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
     && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
@@ -74,14 +76,15 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archi
     return { ok: true }
   }
 
-  ipc.handle(CHANNELS.archive, async (_event, id: unknown): Promise<Result> => {
+  ipc.handle(CHANNELS.archive, async (_event, id: unknown): Promise<ArchiveResult> => {
     if (!isId(id)) return refused('Not a session id.')
     // Asks Claude again, because the board's list can be seconds old.
     const now = await backend.readSessions()
     if (!now.ok) return refused('Your sessions cannot be read right now.')
     const session = now.sessions.find((s) => s.id === id)
     if (!session) return refused('It is no longer listed.')
-    return session.live ? refused('It is still running, so stop it first.') : setArchived(session.sessionId, true)
+    if (session.live) return { ...refused('It is still running, so stop it first.'), running: true }
+    return setArchived(session.sessionId, true)
   })
 
   ipc.handle(CHANNELS.restore, (_event, id: unknown): Result => {
@@ -130,7 +133,10 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archi
   ipc.handle(CHANNELS.terminalOpen, (_event, id: unknown, size: unknown): Result => {
     if (!isId(id) || !isSize(size)) return refused('Not a session id or terminal size.')
     const command = backend.attachCommand(id)
-    return 'error' in command ? refused(command.error) : terminal.open(id, command, size)
+    if ('error' in command) return refused(command.error)
+    const result = terminal.open(id, command, size)
+    if (result.ok && watcher.sessions.some((s) => s.id === id && !s.live)) onResume(id)
+    return result
   })
 
   ipc.handle(CHANNELS.terminalTrust, (_event, cwd: unknown, size: unknown): Result => {

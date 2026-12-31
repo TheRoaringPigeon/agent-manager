@@ -1,8 +1,10 @@
 import type { Session } from '../shared/sessions'
+import { viewKey } from '../shared/viewKey'
 
 /** Decides which sessions have started to need the user, by comparing each list with what was seen before. */
 export class Alerts {
   private started = false
+  // Both maps use view keys, because one conversation may be listed twice with the same session id.
   private readonly states = new Map<string, Session['state']>()
   /** Waits that need no more alerts, with their reason. Null if the reason was not known, which covers any. */
   private readonly handled = new Map<string, string | null>()
@@ -15,24 +17,66 @@ export class Alerts {
     return first ? [] : news.filter((session) => !session.archived)
   }
 
+  /**
+   * Call when the user resumes a session here. Its old wait is over then, so the next question is a new one. Not for a
+   * session that is still running, because that would repeat the alert about a wait the user has just looked at.
+   */
+  resumed(key: string): void {
+    this.handled.delete(key)
+  }
+
   private isNews(session: Session): boolean {
-    const { sessionId, state, live, waitingFor } = session
-    const before = this.states.get(sessionId)
-    this.states.set(sessionId, state)
+    const { state, live, waitingFor } = session
+    const key = viewKey(session)
+    const before = this.states.get(key)
+    this.states.set(key, state)
     if (state !== 'blocked') {
-      this.handled.delete(sessionId)
+      this.handled.delete(key)
       return state === 'failed' && before !== undefined && before !== 'failed'
     }
-    const handled = this.handled.get(sessionId)
+    const handled = this.handled.get(key)
     if (!live) {
       // Claude may start it again by itself. If it waited before we first saw it, that is the same old wait.
-      if (before === undefined) this.handled.set(sessionId, null)
+      if (before === undefined) this.handled.set(key, null)
       return false
     }
     // A background session without a reason has no prompt yet, unless it was working, as when its login expires.
     // Those in a normal terminal may never give one.
     if (waitingFor === null && session.id !== null && before !== 'working') return false
-    this.handled.set(sessionId, waitingFor)
+    this.handled.set(key, waitingFor)
     return handled === undefined || (handled !== null && handled !== waitingFor)
+  }
+}
+
+/** The notifications still listed by Windows: at most one for each session, and only while it is true and not yet seen. */
+export class Notices {
+  /** By view key. Kept also because clicks on a notification that is no longer referenced would be lost. */
+  private readonly listed = new Map<string, { state: Session['state']; notice: { close(): void } }>()
+
+  /** Call with each good list and its news, also when alerts are off, so that nothing outdated stays listed. */
+  update(sessions: readonly Session[], news: readonly Session[]): void {
+    for (const [key, { state }] of this.listed) {
+      const session = sessions.find((s) => viewKey(s) === key)
+      // Only the state counts, because a waiting session stays blocked while Claude restarts its process.
+      if (session?.state !== state || news.includes(session)) this.close(key)
+    }
+  }
+
+  /** Replaces the session's previous one. */
+  add(session: Session, notice: { close(): void }): void {
+    const key = viewKey(session)
+    this.close(key)
+    this.listed.set(key, { state: session.state, notice })
+  }
+
+  /** Call with what the page shows, whenever the user can see it. */
+  close(key: string | null): void {
+    if (key === null) return
+    this.listed.get(key)?.notice.close()
+    this.listed.delete(key)
+  }
+
+  closeAll(): void {
+    for (const key of this.listed.keys()) this.close(key)
   }
 }

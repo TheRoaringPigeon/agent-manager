@@ -56,6 +56,8 @@ tbody th, td { padding: 12px 8px; vertical-align: top; }
 
 .card { position: relative; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
 .card + .card { margin-top: 8px; }
+/* Not a column's colour, because it can be on a failed session too. */
+.new { margin-right: 6px; padding: 1px 7px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 600; }
 /* The button needs the limit too, because the heading cannot cut text inside it. */
 .card h2, .card h2 button {
   display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -99,13 +101,24 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .session > header, .session footer { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
 .session > header { border-bottom: 1px solid var(--line); }
 .session footer { justify-content: flex-end; border-top: 1px solid var(--line); }
-.session h2 { min-width: 0; overflow: hidden; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
-.session .path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session footer:has(> :empty) { padding: 0; border: 0; }
+.session h2 { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
 .session button, .chip { flex: none; }
 .session .problem { max-height: 20vh; padding: 10px 16px; overflow: auto; }
-/* In narrow windows this crowds out the session's name and, with two or more IDEs, can push Close out of view.
-   The user decided on 2026-12-29 to leave that until the phase 6 side panel. */
+/* A fixed height, so that the terminal keeps its size when the contents go. */
+.strip { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 46px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.strip dl { min-width: 0; display: flex; gap: 14px; margin: 0; }
+.strip dl > div { min-width: 0; display: flex; gap: 6px; }
+.strip dl > .detail-model { flex: none; }
+/* It takes the room the others leave, so that a long folder does not squeeze out the branch, nor a long branch the folder. */
+.strip dl > .detail-folder { flex: 1 1 130px; min-width: 130px; }
+.strip dt { color: var(--muted); }
+.strip dd { min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; user-select: text; }
 .ide { flex: none; display: flex; gap: 4px; }
+.ide-choice { position: relative; display: flex; }
+.ide-choice select { width: 34px; padding: 6px 0; appearance: none; color: transparent; }
+.ide-choice option { color: var(--text); }
+.ide-choice svg { position: absolute; inset: 0; width: 18px; margin: auto; fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 /* The same width whatever it says, so that no other button moves under a double click. */
 .stop { min-width: 116px; }
 .chip { color: var(--tone); font-size: 12px; }
@@ -127,15 +140,15 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .trust .terminal-box { margin: 12px 0; }
 .actions { display: flex; justify-content: space-between; }
 
-.columns { flex: 1; min-height: 0; display: flex; }
+.columns { position: relative; flex: 1; min-height: 0; display: flex; }
 /* The terminal and a subagent's output share the first row. The footer is below both. */
 .main { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
 .terminal-area { grid-area: 1 / 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .elsewhere { margin: auto; padding: 32px; color: var(--muted); }
 
-/* This leaves the terminal cramped in narrow windows. The user decided on 2026-12-29 to leave that until phase 6
-   settles how side panels share space. */
 .subagents { flex: none; width: 260px; padding: 12px; overflow: auto; border-left: 1px solid var(--line); }
+/* In narrow windows, over the terminal, so that it keeps its size. */
+.subagents.over { position: absolute; z-index: 10; inset: 0 0 0 auto; background: var(--bg); box-shadow: -12px 0 28px rgb(0 0 0 / 50%); }
 .subagents h3, .subagent h3 { margin: 0; font-size: 14px; }
 .subagents ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .subagents li + li { margin-top: 6px; }

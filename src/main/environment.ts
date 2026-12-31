@@ -17,6 +17,8 @@ const LAUNCHER = new RegExp(`^(${[
  */
 export function removeLauncherVariables(env: NodeJS.ProcessEnv): void {
   if (env.NODE === env.npm_node_execpath) delete env.NODE
+  // npm's choice when the user made none. In an IDE's terminal, Git would open Notepad instead of the user's own editor.
+  if (env.npm_execpath && env.EDITOR === `${env.SYSTEMROOT}\\notepad.exe`) delete env.EDITOR
   for (const name of Object.keys(env)) if (LAUNCHER.test(name)) delete env[name]
   if (env.PATH) env.PATH = withoutNpmFolders(env.PATH)
 }

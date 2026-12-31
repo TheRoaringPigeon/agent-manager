@@ -23,13 +23,18 @@ await checkWindow(async ({ app, page, shot }) => {
   await view.getByRole('button', { name: 'Open in Cursor' }).waitFor()
   await view.getByRole('button', { name: 'Close' }).click()
 
-  // Everything in the header still fits in the smallest window, on a session with a long name.
+  // Everything still fits in the smallest window, on a session with a long name and a long branch.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 420))
   await page.getByRole('button', { name: 'Fix the broken image upload' }).click()
   await view.getByRole('button', { name: 'Open in Cursor' }).waitFor()
-  const fits = await view.getByRole('button', { name: 'Close' }).evaluate((e) =>
-    e.getBoundingClientRect().right <= e.closest('dialog').getBoundingClientRect().right)
-  assert.ok(fits, 'Close is inside the window')
+  const box = (locator) => locator.evaluate((e) => e.getBoundingClientRect().toJSON())
+  const edge = (await box(view)).right
+  assert.ok((await box(view.getByRole('button', { name: 'Close' }))).right < edge, 'Close is inside the window')
+  assert.ok((await box(view.getByRole('combobox'))).right < edge, 'the choice of IDE is inside the window')
+  assert.ok((await box(view.getByRole('heading'))).width > 100, 'the name can be read')
+  for (const label of ['branch', 'model', 'folder']) {
+    assert.ok((await box(view.locator(`.strip .detail-${label} dd`))).width > 40, `the ${label} can be read`)
+  }
   await shot('ide-narrow')
 
   // Sessions from another terminal have a folder too.
@@ -55,5 +60,22 @@ await checkWindow(async ({ app, page, shot }) => {
   await view.getByRole('button', { name: 'Open in VS Code' }).click()
   await ideProblem.waitFor({ state: 'detached' })
   assert.ok(await stopProblem.isVisible(), 'a successful IDE start keeps the session problem')
+
+  // A long folder leaves room for a short branch, still in the smallest window. Only the list sent here reaches the page.
+  const cwd = 'C:\\Users\\someone\\Documents\\code\\recipe-box\\.claude\\worktrees\\choose-a-database-for-recipes'
+  const { sessions } = await page.evaluate(() => window.agentManager.getSnapshot())
+  await app.evaluate(({ BrowserWindow }, snapshot) => {
+    const { webContents } = BrowserWindow.getAllWindows()[0]
+    const send = webContents.send.bind(webContents)
+    webContents.send = (channel, ...args) => { if (channel !== 'sessions:changed') send(channel, ...args) }
+    send('sessions:changed', snapshot)
+  }, { ok: true, sessions: sessions.map((s) => (s.name === 'Choose a database' ? { ...s, cwd } : s)) })
+  await view.locator('.strip').getByTitle(cwd).waitFor()
+  assert.equal(await view.locator('.strip .detail-branch dd').textContent(), 'main')
+  for (const label of ['branch', 'model']) {
+    assert.ok(await view.locator(`.strip .detail-${label} dd`).evaluate((e) => e.scrollWidth <= e.clientWidth), `the ${label} is not cut off`)
+  }
+  assert.ok((await box(view.locator('.strip .detail-folder dd'))).width > 40, 'the folder can be hovered')
+  await shot('ide-narrow-long-folder')
   await page.evaluate(() => localStorage.removeItem('ide'))
 })
