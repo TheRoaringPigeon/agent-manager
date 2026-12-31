@@ -68,7 +68,7 @@ Use one fixer, or several only if the fixes are large and share no files. Give i
 
 Compare the changed files with `before/`. Check that each finding is really fixed, nothing unrelated changed, and the fix itself cannot fail in a way that meets the bar. Then run every check listed in `AGENTS.md` yourself. Send failures back to the fixer. If a fix still fails after two tries, stop and tell the user.
 
-Add the outcome of each fix to `verdict.md`. Update the project docs if a fix made them wrong. Unless the review is of a PR by someone else, open a GitHub issue for anything marked **open** and any minor finding the user would notice, as `AGENTS.md` describes under "Known problems". Security holes go only in your report. Update `docs/CURRENT_TASK.md` with the result and what comes next. Do not commit, and do not start another round of review: this one is finished.
+Add the outcome of each fix to `verdict.md`. Update the project docs if a fix made them wrong. Unless the review is of a PR by someone else, open a GitHub issue for anything marked **open** and any minor finding the user would notice, as `AGENTS.md` describes under "Known problems". Security holes go only in your report. Update the task's notes in `docs/tasks/` with the result and what comes next. Do not commit, and do not start another round of review: this one is finished.
 
 ## 8. Report
 
