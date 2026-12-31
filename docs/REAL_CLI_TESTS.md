@@ -2,7 +2,7 @@
 
 The plan for this work. Tick an item only once it is verified working. The rest of the project is in `docs/ROADMAP.md`.
 
-**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. Phase 4 runs on GitHub since 2026-12-31. The work is on branch `test/real-cli-spike`, with no pull request until the feature is finished. The #12 test failed once for an unknown reason, see "Watch for".
+**Status:** phase 1 was done on 2026-12-30, and the idea works. The answers are in `docs/FINDINGS.md`, under "What the fake API experiment found". Phases 2 and 3 are done too. Phase 4 runs on GitHub since 2026-12-31. The nightly run is still to be tried. The #12 test failed once for an unknown reason, see "Watch for".
 
 ## Goal
 
@@ -70,8 +70,8 @@ Added on 2026-12-31, `new.test.mjs`: the New badge, for a watched reply, unwatch
 - [x] Workflow for every PR: typecheck, unit tests and window tests
 - [x] Add the real CLI tests, with a pinned Claude version. They are a job of their own, beside the other checks
 - [x] Give the workflow read-only permissions and no secrets
-- [ ] Require the checks before merging, and update `AGENTS.md` and the PR skills
-- [ ] Before merging, take `test/real-cli-spike` out of the workflow's `push` list. It is there only so that the workflow runs without a pull request
+- [x] Require the checks before merging, for `main` and `development`, and update `AGENTS.md` and the PR skills
+- [x] Before merging, take `test/real-cli-spike` out of the workflow's `push` list
 - [ ] Nightly run with the newest Claude version. It is written, but GitHub runs schedules only from the default branch, so it can be tried only after the merge: `gh workflow run checks.yml`. A failure reaches the user through GitHub's own email, so the workflow needs no right to write issues
 
 ### On GitHub

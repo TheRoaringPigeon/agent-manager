@@ -68,7 +68,7 @@ Run `npm run typecheck`, `npm test` and `npm run test:window` before calling wor
 
 `.github/workflows/checks.yml` runs the checks on GitHub's own Windows runners, for every pull request and every push to `main` and `development`. That includes the real CLI tests, with a pinned Claude version. Every night those also run with the newest one, and GitHub emails the user if they fail: then Claude changed, not our code. The repo is public, so keep its workflows read-only and without secrets, and pin actions to a commit. The logs are public too.
 
-Only collaborators can open pull requests, and workflows by outside contributors need approval. Both are repo settings on GitHub.
+Nothing gets into `main` or `development` until the jobs `checks` and `real-cli` have passed on it, so changes go through a pull request. Only collaborators can open pull requests, and workflows by outside contributors need approval. All of these are repo settings on GitHub.
 
 If jobs stay queued, look at https://www.githubstatus.com first, and again later: on 2026-12-30 an incident was posted only 40 minutes after our first job got stuck.
 

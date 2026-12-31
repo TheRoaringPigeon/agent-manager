@@ -55,7 +55,7 @@ Then give the user the link and anything they should know before merging.
 
 Permission covers the PRs the user named, and no others.
 
-1. Check that the PR has no conflicts, failing checks or unresolved comments. If it has, tell the user instead of merging.
+1. Wait for the checks on GitHub with `gh pr checks <number> --watch`. Then check that the PR has no conflicts, failing checks or unresolved comments. If it has, tell the user instead of merging.
 2. Merge with a merge commit: `gh pr merge <number> --merge`. Do not delete the branch yet.
 3. If another PR uses this branch as its base, point that one at `development` first: `gh pr edit <number> --base development`. Deleting its base branch could close it.
 4. Update local `development`, then delete the merged branch on GitHub and locally (`git branch -d`, never `-D`). Never delete `development`, also after merging it into `main`: then only update local `main`.

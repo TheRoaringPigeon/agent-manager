@@ -6,8 +6,6 @@ on:
     branches:
       - main
       - development
-      # Until this branch has a pull request.
-      - test/real-cli-spike
   # Every night, the real CLI tests with the newest Claude, to notice an update that breaks the app.
   schedule:
     - cron: '17 5 * * *'
@@ -23,6 +21,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# A rule on GitHub requires both jobs before a merge. It knows them by name, so change it too when renaming one.
 jobs:
   checks:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
