@@ -16,6 +16,7 @@ Other commands:
 - `npm run dev`: run with live reload
 - `npm run demo`: run with invented sessions
 - `npm run typecheck`, `npm test`, `npm run test:window`: checks
+- `npm run test:cli`: check the app with the real Claude Code, away from your own sessions
 
 ## What it will do
 

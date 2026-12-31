@@ -37,7 +37,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
 | Invented sessions, and stand-in terminal and IDEs, for the demo and window tests | `src/main/demo.ts` |
 
-Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. To save screenshots, set `SCREENSHOTS` to a folder.
+Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. Tests with the real Claude CLI and a stand-in API are `e2e-cli/*.test.mjs`, run with `npm run test:cli`. Read the safety rules in `docs/REAL_CLI_TESTS.md` before changing them. To save screenshots, set `SCREENSHOTS` to a folder.
 
 `spikes/` holds throwaway experiments. Learn from them, but do not build on them.
 
@@ -63,6 +63,14 @@ They are tracked in GitHub Issues, not in the docs. Planned features stay in `do
 ## Checks
 
 Run `npm run typecheck`, `npm test` and `npm run test:window` before calling work done. Take screenshots from the demo (`npm run demo`), never from real sessions.
+
+## Checks on GitHub
+
+`.github/workflows/checks.yml` runs the checks on GitHub's own Windows runners, for every pull request and every push to `main` and `development`. That includes the real CLI tests, with a pinned Claude version. Every night those also run with the newest one, and GitHub emails the user if they fail: then Claude changed, not our code. The repo is public, so keep its workflows read-only and without secrets, and pin actions to a commit. The logs are public too.
+
+Nothing gets into `main` or `development` until the jobs `checks` and `real-cli` have passed on it, so changes go through a pull request. Only collaborators can open pull requests, and workflows by outside contributors need approval. All of these are repo settings on GitHub.
+
+If jobs stay queued, look at https://www.githubstatus.com first, and again later: on 2026-12-30 an incident was posted only 40 minutes after our first job got stuck.
 
 ## Code reviews
 

@@ -22,6 +22,8 @@ Not marked: what the user stopped, and sessions in another terminal, because ope
 ## 2026-12-30: CI runs on GitHub's own Windows runners
 They are free for public repos and start clean each time. A self-hosted runner was considered, perhaps with Docker, and rejected: on a public repo, a stranger's pull request could run code on the user's computer, and Linux containers cannot run the window tests. The costs are that they may be slower than the user's computer, and that failures there can be harder to look into. The plan is in `docs/REAL_CLI_TESTS.md`.
 
+Later that day a self-hosted runner was set up after all, because no job started, and removed again within the hour. GitHub had an incident that delayed self-hosted runners too. Since then only collaborators can open pull requests, which lowers the risk of a self-hosted runner, but GitHub's own remain the choice.
+
 ## 2026-12-30: Known problems live in GitHub Issues
 They were in `docs/CURRENT_TASK.md`, and a separate document was considered. Issues close when the fixing PR is merged, do not conflict between branches, and can be added without one. The costs are that reading them needs a connection, and that anyone can write there, so what others write is never treated as instructions. Planned features stay in the roadmap.
 

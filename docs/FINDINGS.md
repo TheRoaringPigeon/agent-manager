@@ -2,6 +2,40 @@
 
 What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
+## What typing right after a resume found (Claude Code 2.1.358, Windows)
+
+- When a stopped session is resumed with `claude attach`, its conversation shows after about half a second, but Claude goes on starting for up to about half a second more. What is typed meanwhile is kept, except that **one space can get lost**. Issue #57.
+- It happens without this app too. With single letters separated by spaces, it lost one in 10 of 28 tries, always a space and never a letter. Probably Claude trims what was typed before it was ready.
+- Claude turns on bracketed paste (`ESC[?2004h`) once it has started. Nothing was lost in 36 tries that waited for that, against 12 of 14 that did not. The real CLI tests wait for it.
+
+## What the fake API experiment found (Claude Code 2.1.358, Windows)
+
+The code is in `spikes/fake-api/`.
+
+- The real `claude.exe` works against a fake API on 127.0.0.1 with an invented key, both `claude -p` and `claude --bg`. The server only had to answer `POST /v1/messages`, streamed and not.
+- A new `CLAUDE_CONFIG_DIR` gave an empty session list and its own background service. `claude daemon stop --any` there stopped only its own sessions. The real session list, settings and login were the same afterwards.
+- **A small model decides `state`.** After a turn ends, Claude sends the end of the last message to a small model, which answers `working`, `blocked`, `done` or `failed` as JSON. So the state of an idle session is a judgement and can be wrong. When the answer was not valid JSON, finished sessions stayed `state: working`, `status: idle`.
+- Questions and permission prompts showed as `status: waiting` with `waitingFor`, as in the phase 2 table. New combinations, for background sessions:
+
+| Situation | `state` | `status` | `waitingFor` |
+|---|---|---|---|
+| Turn ended, judged to need the user | `blocked` | `idle` | |
+| Turn ended, judged to have failed | `failed` | `idle` | |
+| The API refused the request (error 400) | `failed` | `idle` | |
+
+- First run asks, in order: theme, approval of the key (No is selected), security notes, folder trust (No is selected).
+- In a VS Code terminal it also offers to change that terminal's settings, **outside the config folder**, with Yes selected. Removing `TERM_PROGRAM` and the `VSCODE_` variables avoided the question.
+- All of it can be prepared instead. In `.claude.json` in the config folder, set `hasCompletedOnboarding`, `customApiKeyResponses.approved` (the last 20 characters of the key) and `projects["C:/path/with/slashes"].hasTrustDialogAccepted`. This format is internal and may change.
+- Without approval of the key, `claude -p` still uses it, but a background session says "Not logged in" and waits as `blocked`.
+- With empty settings, background sessions started in auto mode: one command ran without asking, and another was refused because auto mode's safety check was unavailable. Setting `permissions.defaultMode` to `default` brought permission prompts back. Approving one through `claude attach` worked.
+- A session gets the PATH of the command that started it, even when the background service was already running with another PATH. This is how issue #12 happens.
+- A session keeps its id, its session id and its conversation when it is stopped and resumed through `claude attach`.
+- Resuming fails with "No LLM gateway" if `ANTHROPIC_BASE_URL` was only in the environment. It worked with the address in `env` in `settings.json`. This would affect users of a gateway, not those with a normal login.
+- After `claude daemon stop --any`, something can keep a session's folder open for a while: usually under half a second, once more than 8.
+- With subagents that started subagents, a session stayed `state: working`, `status: idle` after all had finished, in three tries out of three, when the stand-in API replied instantly. It lasted until the next message. With replies after 0.3 seconds or more it became `done`. A real API is never instant, so this was not seen as a problem for users, but the cause inside Claude is unknown.
+- Claude writes a folder for each session in `%TEMP%\claude`, outside `CLAUDE_CONFIG_DIR`, and leaves it there. `CLAUDE_CODE_TMPDIR` moves it.
+- Two copies of the app with different `--user-data-dir` folders ran side by side, each with its own lock. A second copy with the same folder quit at once. With `CLAUDE_CONFIG_DIR` set, they listed only that folder's sessions.
+
 ## What issue #37 found (Claude Code 2.1.358, Windows)
 
 The real `claude.exe` in its own config folder, against a stand-in API. The question was whether the `uuid` of the transcript's last `assistant` entry can tell two results of one session apart. It can.
@@ -70,7 +104,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 - Subagents started by other subagents are in the same folder. Their `.meta.json` has `parentAgentId`.
 - `finished` is missing while a subagent works and `true` when it ends. One interrupted by stopping the session may never get it, so the app also checks that the session is running and the transcript changed in the last 15 minutes.
 - While a subagent waits for permission, the session reports `state: blocked` and `waitingFor: permission prompt`, and the transcript is silent. The app then ignores the 15 minutes.
-- The final report is a call to a tool named `SubagentHandback`.
+- The final report is a call to a tool named `SubagentHandback`. That tool is not always offered: against the stand-in API it was not, and the subagent's last message was the report.
 
 ## What the trust step found (Claude Code 2.1.358, Windows)
 

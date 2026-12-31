@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "test": "vitest run --dir src",
     "demo": "electron-vite preview -- --demo",
-    "test:window": "electron-vite build && node --test \"e2e/*.test.mjs\""
+    "test:window": "electron-vite build && node --test \"e2e/*.test.mjs\"",
+    "test:cli": "electron-vite build && node --test \"e2e-cli/*.test.mjs\""
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
