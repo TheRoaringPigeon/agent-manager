@@ -10,7 +10,7 @@
 node_modules/
 dist/
 out/
-release/
+/release/
 *.tsbuildinfo
 
 # Notes on the work in hand, kept on each computer

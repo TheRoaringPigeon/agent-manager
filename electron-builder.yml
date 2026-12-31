@@ -23,6 +23,11 @@ win:
   target:
     - target: nsis
       arch: x64
+# Where releases are, for latest.yml and for updates. Uploading is up to .github/workflows/release.yml.
+publish:
+  provider: github
+  owner: TheRoaringPigeon
+  repo: agent-manager
 nsis:
   oneClick: true
   perMachine: false
