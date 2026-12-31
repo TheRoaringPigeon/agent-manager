@@ -129,3 +129,71 @@ await checkWindow(async ({ app, page, shot }) => {
   await failure.getByRole('button', { name: 'Dismiss' }).click()
   await failure.waitFor({ state: 'detached' })
 })
+
+// Something else can also close the dialog while Claude's trust question is open. The start that follows the answer must
+// still happen, once. The demo trusts the folder for good after one yes, so each order needs its own window.
+for (const order of ['the click comes first', 'the click comes just after the question ends']) {
+  await checkWindow(async ({ app, page }) => {
+    const view = page.locator('dialog.session')
+    const chooser = page.locator('dialog.new-session')
+    const failure = page.locator('.notice', { hasText: 'No session was started in' })
+    const cards = () => page.locator('.card').count()
+    /** Does what clicking a session's notification does. */
+    const openOther = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('view:open', '00000002'))
+    const askTrust = async () => {
+      await page.locator('.board > header').getByRole('button', { name: 'New session' }).click()
+      await chooser.getByRole('button', { name: 'notes' }).click()
+      await chooser.getByRole('button', { name: 'Review and trust…' }).click()
+      await chooser.locator('.xterm-rows').getByText('y: yes, n: no').waitFor()
+    }
+    const before = await cards()
+
+    // Without an answer the folder is still not trusted, which the user is told.
+    await askTrust()
+    await openOther()
+    await view.getByRole('heading', { name: 'Choose a database' }).waitFor()
+    await failure.getByText('Claude does not trust this folder yet').waitFor()
+    assert.equal(await chooser.count(), 0)
+    await view.getByRole('button', { name: 'Close' }).click()
+    await failure.getByRole('button', { name: 'Dismiss' }).click()
+
+    // Cancel starts nothing.
+    await askTrust()
+    await chooser.getByRole('button', { name: 'Cancel' }).click()
+    await chooser.waitFor({ state: 'detached' })
+    // Longer than a start takes.
+    await page.waitForTimeout(1_000)
+    assert.equal(await failure.count(), 0)
+    assert.equal(await cards(), before)
+
+    // The user says yes, but the page hears that the question ended only when this test lets it.
+    await askTrust()
+    await app.evaluate(({ BrowserWindow }) => {
+      const { webContents } = BrowserWindow.getAllWindows()[0]
+      const send = webContents.send.bind(webContents)
+      webContents.send = (channel, ...args) => {
+        if (channel === 'terminal:exit' && args[0] === 'trust') globalThis.tellExit = () => send(channel, ...args)
+        else send(channel, ...args)
+      }
+    })
+    await page.keyboard.press('y')
+    for (let i = 0; i < 50 && !(await app.evaluate(() => !!globalThis.tellExit)); i++) await page.waitForTimeout(100)
+    if (order === 'the click comes first') {
+      await openOther()
+      await view.getByText('Demo terminal for 00000002').waitFor()
+      await app.evaluate(() => globalThis.tellExit())
+    } else {
+      // Sent together, so that the page is still busy with one when the other arrives.
+      await app.evaluate(({ BrowserWindow }) => {
+        globalThis.tellExit()
+        BrowserWindow.getAllWindows()[0].webContents.send('view:open', '00000002')
+      })
+    }
+    await page.locator('.card', { hasText: 'New session' }).first().waitFor()
+    // Long enough for a second start to end and show.
+    await page.waitForTimeout(1_500)
+    assert.equal(await cards(), before + 1, `one session starts when ${order}`)
+    assert.ok(await view.getByRole('heading', { name: 'Choose a database' }).isVisible(), 'the session clicked on stays open')
+    assert.equal(await failure.count(), 0)
+  })
+}

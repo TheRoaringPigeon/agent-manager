@@ -23,9 +23,16 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
   const cancelled = useRef(false)
   /** Also true if something else closed the dialog, such as clicking a notification. */
   const gone = useRef(false)
+  /** The folder whose trust prompt is open. A ref, because it must be cleared before anything else can happen. */
+  const asking = useRef<string>(null)
+  const latestStart = useRef<(cwd: string) => Promise<void>>(null)
   useEffect(() => {
     gone.current = false
-    return () => { gone.current = true }
+    return () => {
+      gone.current = true
+      // The user may just have said yes, and the prompt closes with the dialog. So start now, or say why that fails.
+      if (asking.current && !cancelled.current) void latestStart.current!(asking.current)
+    }
   }, [])
   /** What had focus before a start, which disables most buttons. */
   const pressed = useRef<Element>(null)
@@ -39,6 +46,7 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
 
   const start = async (cwd: string | null, asked = false) => {
     if (!cwd) return
+    asking.current = null
     pressed.current = document.activeElement
     setUntrusted(undefined)
     setStarting(true)
@@ -64,6 +72,14 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
     }
   }
 
+  useEffect(() => { latestStart.current = start })
+
+  const ask = (cwd: string) => {
+    asking.current = cwd
+    setProblem(undefined)
+    setUntrusted({ cwd, asking: true })
+  }
+
   if (untrusted?.asking) {
     const { cwd } = untrusted
     return (
@@ -75,6 +91,7 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
           id={TRUST_TERMINAL} open={(size) => window.agentManager.openTrustPrompt(cwd, size)}
           onEnd={(detail) => {
             if (detail === undefined) return void start(cwd, true)
+            asking.current = null
             setUntrusted(undefined)
             setProblem(detail)
           }}
@@ -94,7 +111,7 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
           <strong>Claude does not trust this folder yet</strong>
           <span className="path">{untrusted.cwd}</span>
           <p>Once trusted, files in it can run commands on your computer without asking. Only trust folders whose contents you know.</p>
-          <button className="primary" autoFocus onClick={() => { setProblem(undefined); setUntrusted({ ...untrusted, asking: true }) }}>Review and trust…</button>
+          <button className="primary" autoFocus onClick={() => ask(untrusted.cwd)}>Review and trust…</button>
         </div>
       )}
       <ul>
