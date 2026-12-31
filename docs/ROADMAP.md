@@ -37,7 +37,7 @@ If this phase fails, revisit the stack before building more.
 - [x] Open a session's project folder in my IDE, with a choice of which IDE (VS Code first)
 - [x] Branch, model, open folder and the IDE button, in a strip under an open session's header. See "Session details are a strip" in `docs/DECISIONS.md`
 - [ ] Windows installer
-- [ ] CI: run every check on every PR, including tests against the real Claude CLI. It has its own plan in `docs/REAL_CLI_TESTS.md`
+- [x] CI: run every check on every PR, including tests against the real Claude CLI. It has its own plan in `docs/REAL_CLI_TESTS.md`
 
 ## Stretch
 - [ ] Phone access, with its own security design
