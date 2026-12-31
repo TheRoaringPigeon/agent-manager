@@ -48,6 +48,7 @@ What is unfinished or left for later, with its issue number. Leave this section 
 - For a visible change, offer the user screenshots from the demo to add. `gh` cannot upload images.
 - If the base is another PR's branch, start with "Builds on #<number>. Merge that first."
 - Open it as a draft if anything is unfinished.
+- Whenever you change the description of an open PR, also add a comment that says what changed in it and why, starting with `**Claude:**`. Pass it with `gh pr comment <number> --body-file`.
 
 Then give the user the link and anything they should know before merging.
 
