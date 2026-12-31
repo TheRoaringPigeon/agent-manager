@@ -98,7 +98,8 @@ await checkWindow(async ({ app, page, shot }) => {
     const { webContents } = BrowserWindow.getAllWindows()[0]
     const send = webContents.send.bind(webContents)
     webContents.send = (channel, ...args) => { if (channel !== 'sessions:changed') send(channel, ...args) }
-    send('sessions:changed', snapshot)
+    globalThis.sendList = (list) => send('sessions:changed', list)
+    globalThis.sendList(snapshot)
   }, { ok: true, sessions: sessions.map((s) => (s.name === 'Choose a database' ? { ...s, cwd } : s)) })
   await view.locator('.strip').getByTitle(cwd).waitFor()
   assert.equal(await view.locator('.strip .detail-branch dd').textContent(), 'main')
@@ -107,5 +108,22 @@ await checkWindow(async ({ app, page, shot }) => {
   }
   assert.ok((await box(view.locator('.strip .detail-folder dd'))).width > 40, 'the folder can be hovered')
   await shot('ide-narrow-long-folder')
+
+  // The most a header can hold leaves room for the name, and the warning there does not resize the terminal.
+  await view.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Add search to the recipe list' }).click()
+  await view.getByText('Demo terminal for').waitFor()
+  const crowded = sessions.map((s) => (s.subagents.length > 0 ? { ...s, state: 'blocked', waitingFor: 'permission prompt' } : s))
+  await app.evaluate((_electron, list) => globalThis.sendList(list), { ok: true, sessions: crowded })
+  await view.locator('.chip').getByText('Needs your permission').waitFor()
+  await view.getByRole('button', { name: /^Subagents/ }).waitFor()
+  const terminalHeight = async () => (await box(view.locator('.terminal-box'))).height
+  const heightBefore = await terminalHeight()
+  await app.evaluate(() => globalThis.sendList({ ok: false, error: 'list-failed', detail: 'invented reason' }))
+  await view.getByText('Status may be out of date').waitFor()
+  await shot('header-narrow-out-of-date')
+  const nameWidth = (await box(view.getByRole('heading'))).width
+  assert.ok(nameWidth >= 60, `the name can be read beside the warning, but it is ${nameWidth} px wide`)
+  assert.equal(await terminalHeight(), heightBefore, 'the terminal keeps its height')
   await page.evaluate(() => localStorage.removeItem('ide'))
 })
