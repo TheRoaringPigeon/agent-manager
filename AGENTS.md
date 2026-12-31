@@ -36,7 +36,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Naming an open session | `src/shared/viewKey.ts` |
 | What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`) |
 | Content Security Policy | `electron.vite.config.ts` |
-| The installer and what goes in it | `electron-builder.yml`, icon in `build/` (draw it in `icon.svg`, then run `make-icon.mjs`) |
+| The installer and what goes in it | `electron-builder.yml`, what uninstalling also removes in `build/installer.nsh`, icon in `build/` (draw it in `icon.svg`, then run `make-icon.mjs`) |
 | Building a release on GitHub | `.github/workflows/release.yml` |
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
 | Invented sessions, and stand-in terminal, IDEs and update (`npm run demo -- --update`), for the demo and window tests | `src/main/demo.ts` |
