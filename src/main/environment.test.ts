@@ -36,4 +36,15 @@ describe('removeLauncherVariables', () => {
     expect(cleaned({ PATH: `${NPM};C:\\bin;C:\\other\\node_modules\\.bin` }).PATH).toBe('C:\\bin;C:\\other\\node_modules\\.bin')
     expect(cleaned({})).toEqual({})
   })
+
+  it('removes the editor npm falls back to, and keeps one the user chose', () => {
+    const npm = { SYSTEMROOT: 'C:\\WINDOWS', npm_execpath: 'npm-cli.js' }
+    const editorAfter = (env: NodeJS.ProcessEnv) => cleaned(env).EDITOR
+    expect(cleaned({ ...npm, EDITOR: 'C:\\WINDOWS\\notepad.exe' })).toEqual({ SYSTEMROOT: 'C:\\WINDOWS' })
+    for (const EDITOR of ['code --wait', 'notepad', 'C:\\tools\\notepad.exe', 'C:\\WINDOWS\\notepad.exe -w']) {
+      expect(editorAfter({ ...npm, EDITOR })).toBe(EDITOR)
+    }
+    // Without npm, the user set it.
+    expect(editorAfter({ SYSTEMROOT: 'C:\\WINDOWS', EDITOR: 'C:\\WINDOWS\\notepad.exe' })).toBe('C:\\WINDOWS\\notepad.exe')
+  })
 })
