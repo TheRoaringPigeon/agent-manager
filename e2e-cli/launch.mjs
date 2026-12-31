@@ -8,11 +8,15 @@ import { delimiter, join, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import electronPath from 'electron'
+import { spawn } from 'node-pty'
 import { _electron } from 'playwright-core'
 import { startApi } from './api.mjs'
 
 /** Invented. The real API would refuse it. */
 const KEY = 'sk-ant-invented-key-for-tests-only'
+
+/** Claude turns on bracketed paste once it is ready for typing. It has no official sign for this. See docs/FINDINGS.md. */
+const READY = '\x1b[?2004h'
 
 /** The same one the app finds. */
 function findClaude() {
@@ -59,10 +63,34 @@ export async function checkRealClaude(run) {
   const api = await startApi()
   prepare(config, work, api.url)
   const env = isolated(root, config, api.url)
-  /** Runs claude.exe itself. The check stands before every command, because without the folder it would act on the user's sessions. */
+  /** Stands before every command, because without the folder it would act on the user's sessions. */
+  const checkFolder = () => assert.ok(env.CLAUDE_CONFIG_DIR.startsWith(root + sep) && existsSync(env.CLAUDE_CONFIG_DIR), 'Claude uses the test folder')
+  /** Runs claude.exe itself. */
   const claude = async (...args) => {
-    assert.ok(env.CLAUDE_CONFIG_DIR.startsWith(root + sep) && existsSync(env.CLAUDE_CONFIG_DIR), 'Claude uses the test folder')
+    checkFolder()
     return (await promisify(execFile)(claudePath, args, { env, cwd: work, timeout: 20_000, windowsHide: true })).stdout
+  }
+  const terminals = []
+  /** Runs claude.exe in a normal terminal, away from the app, and waits until it is ready for typing. */
+  const inTerminal = async (...args) => {
+    checkFolder()
+    const program = spawn(claudePath, args, { env, cwd: work, cols: 100, rows: 30 })
+    // As in src/main/terminal.ts: kill() would look for process ids that are gone by then, and print an error.
+    if (program._agent?._getConsoleProcessList) program._agent._getConsoleProcessList = async () => []
+    const ended = new Promise((done) => program.onExit(done))
+    let output = ''
+    program.onData((data) => { output += data })
+    terminals.push({ program, ended })
+    for (const end = Date.now() + 20_000; !output.includes(READY); await wait(50)) {
+      assert.ok(Date.now() < end, `Claude did not say that it is ready in a normal terminal:\n${output}`)
+    }
+    return {
+      /** Separate from the text, because Claude takes both at once for something pasted. */
+      say: async (text) => { program.write(text); await wait(300); program.write('\r') },
+      press: (key) => program.write(key),
+      /** Closes the terminal's window. */
+      close: async () => { program.kill(); await ended }
+    }
   }
   let app
   /** Opens the app with its data in a folder of the test. */
@@ -87,7 +115,7 @@ export async function checkRealClaude(run) {
   let failed = false
   try {
     assert.deepEqual(JSON.parse(await claude('agents', '--json', '--all')), [], 'Claude starts without sessions')
-    await run({ ...await open(), api, claude, work, restart })
+    await run({ ...await open(), api, claude, inTerminal, work, restart })
   } catch (error) {
     failed = true
     // Only invented sessions can be on it. Each part gets 2 seconds, because a frozen app never answers.
@@ -101,6 +129,7 @@ export async function checkRealClaude(run) {
     throw error
   } finally {
     await app?.close()
+    for (const { program } of terminals) try { program.kill() } catch { /* It has ended. */ }
     await claude('daemon', 'stop', '--any').catch((error) => console.error(`Claude's background service may still run: ${error.message}`))
     await api.close()
     // The test's own error matters more.
@@ -122,19 +151,19 @@ async function remove(folder) {
 
 /**
  * Does what starts Claude in the open terminal, and waits until Claude is ready for typing. Before that it can lose a
- * space. It has no official sign for this, but turns on bracketed paste once it has started. See docs/FINDINGS.md.
+ * space.
  */
 export async function untilReady(page, start) {
   // Listens before the start, so that the sign cannot be missed.
-  const ready = page.evaluate(() => new Promise((done, fail) => {
+  const ready = page.evaluate((sign) => new Promise((done, fail) => {
     let output = ''
     const finish = (then) => { stop(); clearTimeout(timer); then() }
     const stop = window.agentManager.onTerminalData((_id, data) => {
       output += data
-      if (output.includes('\x1b[?2004h')) finish(done)
+      if (output.includes(sign)) finish(done)
     })
     const timer = setTimeout(() => finish(() => fail(new Error('Claude did not say that it is ready'))), 20_000)
-  }))
+  }), READY)
   await Promise.all([ready, start()])
 }
 

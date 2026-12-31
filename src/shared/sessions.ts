@@ -4,9 +4,9 @@ import type { Subagent, SubagentOutput } from './subagents'
 export type SessionState = 'working' | 'blocked' | 'done' | 'failed' | 'stopped' | 'unknown'
 
 export interface Session {
-  /** Unique per conversation. */
+  /** Unique per conversation, and in the list. */
   sessionId: string
-  /** Short id used by `claude attach`. Null for sessions started in a normal terminal. */
+  /** Short id used by `claude attach`. Null while the conversation is open in a normal terminal. */
   id: string | null
   name: string
   cwd: string

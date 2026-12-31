@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-31: One card per conversation
+Claude lists a finished background session again for each normal terminal that resumed it. The board shows only one of these: the background session while it runs, otherwise the terminal that needs the user most, and the background session again once the terminals have closed. `parse.ts` decides this, so badges, alerts and the archive never see a conversation twice. The cost is that the session cannot be opened here while a terminal has it, which also keeps two programs from continuing one conversation at once.
+
 ## 2026-12-31: A version tag makes a draft release
 Pushing a tag such as `v0.2.0` makes GitHub Actions check, build and test the app, and put the installer in a draft release. It refuses a tag that does not match `package.json` or is not on `main`. The draft is published by hand once its installer has been tried, because installed apps will offer every published release as an update. The cost is one more step for each release.
 
@@ -27,6 +30,8 @@ The branch and model come from Claude's transcripts, not from Git, because the s
 A session gets the New badge when it finishes or fails, and loses it when the user opens it here or it starts working again. Finished work causes no alert, so the badge is how the user finds it. The app remembers in `seen.json`, so work that finishes while the app is closed is new at the next start. The first time ever, nothing is new.
 
 Not marked: what the user stopped, and sessions in another terminal, because opening those here does not show their result. A result listed within 5 seconds after the user closes the session counts as seen, because the list is a few seconds behind. The cost is that work finishing within those 5 seconds may get no badge, however long it took.
+
+What Claude says in another terminal counts as read there, but only if the app read the list while that terminal was open. A reply read there while the app was closed gets a badge at the next start, because nothing shows then where it was read. The cost is that a reply which arrives there after the user walked away gets no badge.
 
 `seen.json` keeps the id of the reply that was seen, so a follow-up is new even if the app never saw the session working on it, such as when the app is closed right after the prompt. That id comes from Claude's own transcript, an internal format. If it cannot be read, such a follow-up gets no badge, and nothing else changes. The cost is that a reply the user watched arrive gets a badge at the next start if they closed the app before it read the list again, about 3 seconds.
 

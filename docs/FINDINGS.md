@@ -55,6 +55,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 - A failed session is `state: failed`, `status: idle`. Stopping it leaves `failed` and removes `status`.
 - A normal terminal session with a question has `status: waiting` and `waitingFor: input needed`, as background ones do, but no `state` or `id`. In its first moment it has no `status` either.
 - Resuming a running background session in a normal terminal as well did not list it twice.
+- A finished background session that was resumed in two normal terminals was listed three times with the same `sessionId`: the background one, still `state: done` with its `id`, and one `kind: interactive` entry for each terminal, with its own `pid` and `status` but no `id`. The background one said `done` all the time, also while a terminal was replying or waiting. A terminal's entry had no `status` for about 0.2 seconds after it appeared, and was gone within 3 seconds of closing the terminal.
 - The transcript's last `assistant` entry kept its id when the session was attached to, stopped and resumed without a message, and changed with a new reply. The file's time also changes when a session is stopped or resumed, so it does not tell whether there is a new reply.
 - The last write after `claude stop` came within 0.1 seconds.
 - A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Claude's own cleanup was not seen: making the transcript 60 days old and running `claude -p` did not remove it.
@@ -62,6 +63,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 ## What alerts found (Windows 11, Electron 45)
 
 - Windows accepts notifications from the app without an installer or a Start menu shortcut, as long as it calls `setAppUserModelId`. Windows reported them as enabled and kept them in its notification history.
+- Windows keeps a notification for 3 days if nothing removes it, also after the app that made it has closed. One left by an older version can look like a new bug. `ToastNotificationManager.History.GetHistory('agent-manager.demo')` in PowerShell lists them, and `ExpirationTime` minus 3 days is when each was made. The app's own were gone after it closed in 8 demo runs: with one or two notifications, minimized, with a session open, and closed the moment one appeared.
 - Electron's `show` event only means that Windows took the notification, not that it appeared on screen. Clicking a real one while the app was minimized did reach the app and bring its window forward.
 - In the demo, type `ask` in a session's terminal and press Enter. About 3 seconds later that session needs you, which leaves time to minimize the window. The notification can then take 10 seconds more, because a minimized app reads the list less often. This works once per session.
 
