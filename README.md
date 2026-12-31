@@ -17,6 +17,10 @@ Other commands:
 - `npm run demo`: run with invented sessions
 - `npm run typecheck`, `npm test`, `npm run test:window`: checks
 - `npm run test:cli`: check the app with the real Claude Code, away from your own sessions
+- `npm run dist`: make the Windows installer, in `release/`
+- `npm run test:packaged`: check the packaged app
+
+Running from source keeps its own archive and settings, in `%APPDATA%\agent-manager-dev`, so it can be open beside the installed app.
 
 ## What it will do
 

@@ -1,0 +1,34 @@
+# The id in setAppUserModelId in src/main/index.ts must be the same, or notifications break.
+appId: agent-manager
+# Also names the data folder. Another name would leave the user's archive and settings behind.
+productName: agent-manager
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+  # node-pty brings everything for every system. Only its Windows programs are needed.
+  - "!**/node_modules/node-pty/{build,deps,scripts,src,third_party,typings}/**"
+  - "!**/node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**"
+  - "!**/node_modules/node-pty/**/*.{pdb,map,gyp,test.js}"
+  - "!**/node_modules/node-addon-api/**"
+# Windows cannot run programs that are inside the archive.
+asarUnpack:
+  - "**/node_modules/node-pty/**"
+# node-pty comes built for Windows, so no compiler is needed.
+npmRebuild: false
+electronLanguages: en-US
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+# Where releases are, for latest.yml and for updates. Uploading is up to .github/workflows/release.yml.
+publish:
+  provider: github
+  owner: TheRoaringPigeon
+  repo: agent-manager
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: ${productName}-setup-${version}.${ext}

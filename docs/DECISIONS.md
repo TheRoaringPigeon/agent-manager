@@ -5,6 +5,17 @@ Newest first.
 ## 2026-12-31: One card per conversation
 Claude lists a finished background session again for each normal terminal that resumed it. The board shows only one of these: the background session while it runs, otherwise the terminal that needs the user most, and the background session again once the terminals have closed. `parse.ts` decides this, so badges, alerts and the archive never see a conversation twice. The cost is that the session cannot be opened here while a terminal has it, which also keeps two programs from continuing one conversation at once.
 
+## 2026-12-31: A version tag makes a draft release
+Pushing a tag such as `v0.2.0` makes GitHub Actions check, build and test the app, and put the installer in a draft release. It refuses a tag that does not match `package.json` or is not on `main`. The draft is published by hand once its installer has been tried, because installed apps will offer every published release as an update. The cost is one more step for each release.
+
+Versions are `0.minor.patch` for now: the minor number goes up when the user can do something new or something works differently, the patch number when a release only fixes things. `1.0.0` is for when the user says so. The window title shows the version. A published version is never replaced, only followed by a higher one, because apps that have it would not notice the change.
+
+## 2026-12-31: The installed app and the source version are separate
+Running from source uses the data folder `agent-manager-dev`, and has its own notification id and window title. The user wants both open at once, and unfinished code must not damage the installed app's files. The installed app keeps `%APPDATA%\agent-manager`, outside its program folder, so updates do not touch it. The costs are that archiving, New badges and the alert setting are not shared, and that both send notifications for the same session.
+
+## 2026-12-31: electron-builder makes the installer
+It makes a Windows installer that needs no administrator rights, and its companion electron-updater can update the app from GitHub releases. The name `agent-manager` must not change, because it also names the data folder. The installer is not signed for now, so Windows may warn when someone downloads and runs it. Signing costs money, or needs an open source license and approval.
+
 ## 2026-12-31: Features go into `development`, releases come from `main`
 Feature branches start from `development` and are merged back into it. It is merged into `main` only once it is thoroughly tested, and releases are built from `main` by GitHub Actions. The user chose this because the installed app will offer each release as an update, so what reaches `main` must be safe to install. The costs are one more merge for each release, and that a fix reaches installed apps only with the next one.
 

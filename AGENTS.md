@@ -34,6 +34,8 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Naming an open session | `src/shared/viewKey.ts` |
 | What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`) |
 | Content Security Policy | `electron.vite.config.ts` |
+| The installer and what goes in it | `electron-builder.yml`, icon in `build/` (draw it in `icon.svg`, then run `make-icon.mjs`) |
+| Building a release on GitHub | `.github/workflows/release.yml` |
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
 | Invented sessions, and stand-in terminal and IDEs, for the demo and window tests | `src/main/demo.ts` |
 
@@ -43,7 +45,10 @@ Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs`
 
 ## Keep the docs current
 
-- `docs/CURRENT_TASK.md`: update when a task starts, finishes or gets blocked. Git ignores it, so it exists only on the user's computer. Create it if it is missing, and keep nothing there that others need.
+- `docs/CURRENT_TASK.md`: the user clears the conversation at any time, and the next one continues from this file alone. So update it before ending any turn that changed something or settled something: code written, checks run, a review, a commit, a push, a PR opened or merged, a decision by the user, or a task started, finished or blocked. Do not wait to be asked. Questions that changed nothing need no update.
+  - **Now** says the task, the branch, what is done, what is uncommitted, unpushed or in an open PR, what waits for the user, and the exact next step. Point to the task's own plan if it has one, and update that too.
+  - Replace what is outdated instead of adding to it, and remove finished work once nothing about it is left to do.
+  - Git ignores it, so it exists only on the user's computer. Create it if it is missing, and keep nothing there that others need.
 - `docs/MANUAL_TESTS.md`: what the user still has to try by hand. Add short steps and the expected result for anything a change leaves untested. Only the user's word ticks an item. Git ignores it too, so create it if it is missing.
 - `docs/FINDINGS.md`: add what trying something showed that the code does not.
 - `docs/ROADMAP.md` and `docs/REAL_CLI_TESTS.md`: tick items only once they are verified working.
@@ -62,7 +67,7 @@ They are tracked in GitHub Issues, not in the docs. Planned features stay in `do
 
 ## Checks
 
-Run `npm run typecheck`, `npm test` and `npm run test:window` before calling work done. Take screenshots from the demo (`npm run demo`), never from real sessions.
+Run `npm run typecheck`, `npm test` and `npm run test:window` before calling work done. After changing the installer, its contents or `node-pty`, also run `npm run dist` and `npm run test:packaged`, which tests the packaged app. Take screenshots from the demo (`npm run demo`), never from real sessions.
 
 ## Timing in tests
 
@@ -77,7 +82,7 @@ A test that fails at random blocks every merge. GitHub's machines are slower tha
 
 ## Checks on GitHub
 
-`.github/workflows/checks.yml` runs the checks on GitHub's own Windows runners, for every pull request and every push to `main` and `development`. That includes the real CLI tests, with a pinned Claude version. Every night those also run with the newest one, and GitHub emails the user if they fail: then Claude changed, not our code. The repo is public, so keep its workflows read-only and without secrets, and pin actions to a commit. The logs are public too.
+`.github/workflows/checks.yml` runs the checks on GitHub's own Windows runners, for every pull request and every push to `main` and `development`. That includes the real CLI tests, with a pinned Claude version. Every night those also run with the newest one, and GitHub emails the user if they fail: then Claude changed, not our code. The repo is public, so keep its workflows read-only and without secrets, and pin actions to a commit. The one exception is the `draft` job in `release.yml`, which needs `contents: write` to make the draft release, so it must never run code from npm or from this repo. The logs are public too.
 
 Nothing gets into `main` or `development` until the jobs `checks` and `real-cli` have passed on it, so changes go through a pull request. Only collaborators can open pull requests, and workflows by outside contributors need approval. All of these are repo settings on GitHub.
 
@@ -117,6 +122,7 @@ Commit messages and PR titles use `type(scope): summary`, for example `feat(ide)
 | Open, update or merge a PR | `.agents/skills/open-pr/SKILL.md` |
 | Review a PR and comment on it | `.agents/skills/review-pr/SKILL.md` |
 | Respond to PR comments | `.agents/skills/address-feedback/SKILL.md` |
+| Release a version | `.agents/skills/release/SKILL.md` |
 
 ## Rules
 
@@ -124,4 +130,4 @@ Commit messages and PR titles use `type(scope): summary`, for example `feat(ide)
 - Reuse the Claude CLI (`claude agents --json --all`, `--bg`, `attach`, `logs`, `stop`) before building our own version.
 - Session state never refers to board columns. Columns are one ordered config list that maps states to columns.
 - The app opens no network ports. Keep Electron context isolation on, and expose only specific actions to the React side.
-- Commit, push, comment on GitHub and merge only when the user asks. The PR skills say what each request covers.
+- Commit, push, comment on GitHub and merge only when the user asks. The PR and release skills say what each request covers.

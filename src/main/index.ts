@@ -23,10 +23,16 @@ const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 removeLauncherVariables(process.env)
 
 const demo = process.argv.includes('--demo')
-// So that trying the demo, or testing with it, does not change what the real app remembers.
+/** Null for the installed app. */
+const variant = demo ? 'demo' : app.isPackaged ? null : 'dev'
+// So that the demo, and running from source, do not change what the installed app remembers. The lock
+// that allows only one window is in this folder too, so the installed app can run beside the others.
 if (demo) app.setPath('userData', join(app.getPath('temp'), 'agent-manager-demo'))
+// The tests with the real Claude choose a folder of their own.
+else if (variant && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', join(app.getPath('appData'), `agent-manager-${variant}`))
 // Windows needs this for notifications, and shows it as their sender. It cannot contain spaces.
-app.setAppUserModelId(demo ? 'agent-manager.demo' : 'agent-manager')
+// The installed app's must match electron-builder.yml.
+app.setAppUserModelId(variant ? `agent-manager.${variant}` : 'agent-manager')
 // The demo reads from memory, so it can be quick, which keeps the window tests short.
 const VISIBLE_DELAY = demo ? 300 : 3_000
 const HIDDEN_DELAY = 10_000
@@ -116,7 +122,7 @@ function createWindow(): void {
     height: 760,
     minWidth: 720,
     minHeight: 420,
-    title: demo ? 'agent-manager (demo)' : 'agent-manager',
+    title: `agent-manager ${app.getVersion()}${variant ? ` (${variant})` : ''}`,
     backgroundColor: '#1b212c',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

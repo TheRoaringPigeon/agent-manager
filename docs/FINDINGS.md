@@ -63,7 +63,7 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 ## What alerts found (Windows 11, Electron 45)
 
 - Windows accepts notifications from the app without an installer or a Start menu shortcut, as long as it calls `setAppUserModelId`. Windows reported them as enabled and kept them in its notification history.
-- Windows keeps a notification for 3 days if nothing removes it, also after the app that made it has closed. One left by an older version can look like a new bug. `ToastNotificationManager.History.GetHistory('agent-manager.demo')` in PowerShell lists them, and `ExpirationTime` minus 3 days is when each was made. The app's own were gone after it closed in 8 demo runs: with one or two notifications, minimized, with a session open, and closed the moment one appeared.
+- Windows keeps a notification for 3 days if nothing removes it, also after the app that made it has closed. One left by an older version can look like a new bug. `ToastNotificationManager.History.GetHistory('agent-manager.demo')` in PowerShell lists them, and `ExpirationTime` minus 3 days is when each was made. The app's own were gone after it closed in 8 demo runs: with one or two notifications, minimized, with a session open, and closed the moment one appeared. Ending `npm run demo` with Ctrl+C leaves them listed, in two tries by hand, while closing the window with the X cleared them.
 - Electron's `show` event only means that Windows took the notification, not that it appeared on screen. Clicking a real one while the app was minimized did reach the app and bring its window forward.
 - In the demo, type `ask` in a session's terminal and press Enter. About 3 seconds later that session needs you, which leaves time to minimize the window. The notification can then take 10 seconds more, because a minimized app reads the list less often. This works once per session.
 
@@ -88,6 +88,9 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 
 - Sessions started in a normal terminal showed only `status` (`busy` or `idle`), with no `state` or short `id`.
 - Subagents are in `~/.claude/projects/<project>/<session id>/subagents/`: `agent-<id>.jsonl` is the transcript, and `agent-<id>.meta.json` has the type, description, model and a `finished` flag. This is an internal format that may change, so keep the code that reads it in one place.
+- A packaged app needs only `lib` and `prebuilds/win32-x64` from node-pty, unpacked from the archive. All window tests passed that way.
+- When an app makes a notification, Electron creates or rewrites the Start menu entry with its program name, even if the notification is never shown. A packaged test build took over the entry `agent-manager` that way, so `e2e/packaged.mjs` runs the tests with an empty home folder.
+- Electron finds `%APPDATA%` through `USERPROFILE`, so a test can isolate the app with an empty home folder. `AppData\Roaming` must exist in it, or the app fails to start.
 - npm did not run node-pty's install scripts, but its bundled Windows build loaded without them. Electron needed `node node_modules/electron/install.js` to download its program.
 
 ## What phase 4 found (Claude Code 2.1.358, Windows)
