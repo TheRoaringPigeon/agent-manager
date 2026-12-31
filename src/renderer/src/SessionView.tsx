@@ -25,7 +25,12 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
 }) {
   // Known before the list says so, which may be a while if it cannot be read.
   const [stopped, setStopped] = useState(false)
-  const live = !stopped && (session?.live ?? true)
+  // The last name the list gave it. Undefined until it is first listed.
+  const [listedName, setListedName] = useState(session?.name)
+  if (session && session.name !== listedName) setListedName(session.name)
+  // It was listed and now is not, as after "claude rm". While reads fail the last good list stays, so that is not it.
+  const gone = id !== null && !session && listedName !== undefined
+  const live = !stopped && !gone && (session?.live ?? true)
   // Opening the terminal of a session that is not running resumes it, so that waits for the button. 0 means not opened.
   const [attempt, setAttempt] = useState(live ? 1 : 0)
   const [ended, setEnded] = useState(!live)
@@ -49,7 +54,7 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
   const main = useRef<HTMLDivElement>(null)
 
   // Once the list agrees, it is followed again, because the session may be resumed from somewhere else.
-  const listedAsEnded = session?.live === false
+  const listedAsEnded = gone || session?.live === false
   useEffect(() => {
     if (stopped && listedAsEnded) setStopped(false)
   }, [stopped, listedAsEnded])
@@ -73,7 +78,8 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
     // Someone still typing as the terminal ends must not press the button.
     const free = document.activeElement === document.body || document.activeElement instanceof HTMLDialogElement
     if (ended && !watching && free) main.current!.querySelector<HTMLElement>('.primary')?.focus()
-  }, [ended, watching])
+    // Also when `live` or `gone` changes, because the button may change or come back after the terminal has ended.
+  }, [ended, live, gone, watching])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -93,7 +99,7 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, watching])
 
-  const name = session?.name ?? (id === null ? 'Session ended' : 'New session')
+  const name = session?.name ?? (id === null ? 'Session ended' : listedName ?? 'New session')
   const connect = () => {
     setProblem(undefined)
     setEnded(false)
@@ -127,13 +133,15 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
         {session && <span className={`chip tone-${columnFor(session.state).tone}`}><span className="dot" />{labelFor(session)}</span>}
         {/* Always present, because screen readers announce changes inside it. The board's warning is covered by this
             dialog, and is too tall to repeat here without resizing the terminal. */}
-        <span className="out-of-date" role="status">{outOfDate && 'Status may be out of date'}</span>
+        <span className="out-of-date" role="status">{outOfDate ? 'Status may be out of date'
+          // Once the terminal has ended, the footer says it.
+          : gone && !ended && 'No longer listed by Claude'}</span>
         <h2>{name}</h2>
         <span className="path">{session?.cwd}</span>
         {session && <OpenInIde cwd={session.cwd} onProblem={setIdeProblem} />}
         {/* The keys make these separate buttons, so focus does not pass from one to the other. While its terminal is open
             the session is either ending or resuming, and Archive only holds the place. */}
-        {id !== null && (live
+        {id !== null && !gone && (live
           ? <button key="stop" className="stop" onClick={() => void stop()} disabled={!settled || stopping}>{stopping ? 'Stopping…' : 'Stop session'}</button>
           : <button key="archive" className="stop" onClick={() => void archive()} disabled={!settled || !ended || archiving}>Archive</button>)}
         <button onClick={onClose} title="Close (Ctrl+Shift+W). The session keeps running.">Close</button>
@@ -155,10 +163,13 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
           {subagent && session && (
             <SubagentView key={subagent.id} sessionId={session.sessionId} subagent={subagent} onClose={() => setSubagentId(null)} />
           )}
-          {id !== null && ended && (
+          {/* Always present, because screen readers announce changes inside the status. It takes no space while empty. */}
+          {id !== null && (
             <footer>
-              <span>{live ? 'The terminal closed.' : 'This session is not running. Its conversation is kept.'}</span>
-              <button className="primary" disabled={archiving} onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>
+              <span role="status">{ended && (gone ? 'Claude no longer lists this session, so it cannot be resumed here.'
+                : live ? 'The terminal closed.' : 'This session is not running. Its conversation is kept.')}</span>
+              {/* Claude can only attach to a session it lists. */}
+              {ended && !gone && <button className="primary" disabled={archiving} onClick={connect}>{live ? 'Reconnect' : 'Resume'}</button>}
             </footer>
           )}
         </div>

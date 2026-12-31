@@ -21,7 +21,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Finding IDEs and opening folders in them | `src/main/ides.ts` |
 | Remembering which sessions are archived | `src/main/archive.ts` |
 | Which finished sessions get the New badge | `src/main/results.ts` |
-| When a session causes a notification | `src/main/alerts.ts`, showing it in `src/main/index.ts` |
+| When a session causes a notification, and when that is closed | `src/main/alerts.ts`, showing it in `src/main/index.ts` |
 | Remembering whether alerts are on | `src/main/settings.ts` |
 | Removing variables that programs we start must not inherit | `src/main/environment.ts` |
 | Running a session's terminal | `src/main/terminal.ts` |
@@ -44,6 +44,7 @@ Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs`
 ## Keep the docs current
 
 - `docs/CURRENT_TASK.md`: update when a task starts, finishes or gets blocked. Git ignores it, so it exists only on the user's computer. Create it if it is missing, and keep nothing there that others need.
+- `docs/MANUAL_TESTS.md`: what the user still has to try by hand. Add short steps and the expected result for anything a change leaves untested. Only the user's word ticks an item. Git ignores it too, so create it if it is missing.
 - `docs/FINDINGS.md`: add what trying something showed that the code does not.
 - `docs/ROADMAP.md` and `docs/REAL_CLI_TESTS.md`: tick items only once they are verified working.
 - `docs/DECISIONS.md`: add an entry for any choice that would be costly to reverse.

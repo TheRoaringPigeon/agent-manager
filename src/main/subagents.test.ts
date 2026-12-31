@@ -30,11 +30,18 @@ beforeEach(() => {
 afterEach(() => rmSync(projects, { recursive: true, force: true }))
 
 it('knows when a session last wrote to its transcript', async () => {
-  expect(await lastActive('s-1', projects)).toBeNull()
+  const now = Date.now()
+  expect(await lastActive('s-1', projects, now)).toBeNull()
   const path = join(projects, 'C--dev-app', 's-1.jsonl')
   writeFileSync(path, '{}')
   utimesSync(path, 1_000, 1_000)
-  expect(await lastActive('s-1', projects)).toBe(1_000_000)
+  // Not searched for at every read, but found in the end.
+  expect(await lastActive('s-1', projects, now + 3_000)).toBeNull()
+  expect(await lastActive('s-1', projects, now + 60_000)).toBe(1_000_000)
+  utimesSync(path, 2_000, 2_000)
+  expect(await lastActive('s-1', projects, now + 60_001)).toBe(2_000_000)
+  rmSync(path)
+  expect(await lastActive('s-1', projects, now + 60_002)).toBeNull()
   expect(await lastActive('../s-1', projects)).toBeNull()
 })
 

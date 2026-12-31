@@ -12,8 +12,6 @@ const SETTLING = 10_000
 export class Archive {
   /** When each session was archived, in epoch milliseconds. */
   private ids = new Map<string, number>()
-  /** Archived before the app started, and not yet checked for having run while it was closed. */
-  private unchecked = new Set<string>()
   /** False while the saved list exists but cannot be read. Saving then would erase it. */
   private loaded = false
 
@@ -37,8 +35,8 @@ export class Archive {
   }
 
   /**
-   * Reads sessions and marks the archived ones. One that is running again, or did so while the app was closed, stops
-   * being archived, so nothing runs unseen.
+   * Reads sessions and marks the archived ones. One that is running again, or did so since the last read or while
+   * the app was closed, stops being archived, so nothing runs unseen.
    */
   async read(readSessions: () => Promise<Snapshot>): Promise<Snapshot> {
     // Until this works, archived sessions show on the board.
@@ -50,15 +48,13 @@ export class Archive {
     for (const { live, sessionId } of snapshot.sessions) {
       if (live && before.has(sessionId) && this.ids.has(sessionId)) this.forget(sessionId)
     }
-    await this.checkOnce(snapshot.sessions.map((s) => s.sessionId))
+    await this.forgetActive(snapshot.sessions.map((s) => s.sessionId))
     return { ok: true, sessions: snapshot.sessions.map((s) => ({ ...s, archived: this.ids.has(s.sessionId) })) }
   }
 
-  /** Claude's list does not say that a session ran and stopped again. Only once, because later reads would see it run. */
-  private async checkOnce(listed: string[]): Promise<void> {
-    const ids = listed.filter((id) => this.unchecked.has(id))
-    this.unchecked.clear()
-    await Promise.all(ids.map(async (id) => {
+  /** Claude's list does not say that a session ran and stopped again between two reads. */
+  private async forgetActive(listed: string[]): Promise<void> {
+    await Promise.all(listed.filter((id) => this.ids.has(id)).map(async (id) => {
       const active = await this.lastActive(id)
       const archivedAt = this.ids.get(id)
       if (active !== null && archivedAt !== undefined && active > archivedAt + SETTLING) this.forget(id)
@@ -70,7 +66,6 @@ export class Archive {
     if (this.loaded) return
     const { ids, old } = this.file ? readList(this.file) : { ids: new Map<string, number>(), old: false }
     this.ids = ids
-    this.unchecked = new Set(ids.keys())
     this.loaded = true
     if (!old) return
     try {

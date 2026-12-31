@@ -29,6 +29,7 @@ const refresh = vi.fn()
 const archive = { set: vi.fn() }
 const settings = { alerts: true, setAlerts: vi.fn() }
 const onViewing = vi.fn()
+const onResume = vi.fn()
 const watcher = { latest: failed as Snapshot, sessions: [listed], refresh, setArchived: vi.fn() }
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
 
@@ -36,9 +37,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   handlers = new Map()
   watcher.latest = failed
+  watcher.sessions = [listed]
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, archive, ides, settings, terminal, watcher, onViewing, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, archive, ides, settings, terminal, watcher, onViewing, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
@@ -170,6 +172,20 @@ describe('actions', () => {
     expect(watcher.setArchived).not.toHaveBeenCalled()
     expect(call(CHANNELS.restore, '0000000a')).toEqual({ ok: true })
     expect(watcher.setArchived).toHaveBeenCalledExactlyOnceWith('s', false)
+  })
+
+  it('says that a session is resumed only if it was not running and its terminal opened', () => {
+    call(CHANNELS.terminalOpen, '0000000a', size)
+    // A new session may not be listed yet.
+    call(CHANNELS.terminalOpen, '0000000b', size)
+    watcher.sessions = [{ ...listed, live: false }]
+    terminal.open.mockReturnValueOnce({ ok: false, detail: 'x' } as never)
+    expect(call(CHANNELS.terminalOpen, '0000000a', size)).toEqual({ ok: false, detail: 'x' })
+    backend.attachCommand.mockReturnValueOnce({ error: 'x' } as never)
+    expect(call(CHANNELS.terminalOpen, '0000000a', size)).toEqual({ ok: false, detail: 'x' })
+    expect(onResume).not.toHaveBeenCalled()
+    expect(call(CHANNELS.terminalOpen, '0000000a', size)).toEqual({ ok: true })
+    expect(onResume).toHaveBeenCalledExactlyOnceWith('0000000a')
   })
 
   it('opens and stops a session', async () => {

@@ -8,7 +8,7 @@ import { groupByFolder } from '../shared/workspaces'
 import { claudeBackend } from './claude'
 import { demoBackend, demoIdes } from './demo'
 import { addActions } from './actions'
-import { Alerts } from './alerts'
+import { Alerts, Notices } from './alerts'
 import { Archive } from './archive'
 import { removeLauncherVariables } from './environment'
 import { installedIdes } from './ides'
@@ -45,8 +45,7 @@ const archive = new Archive(demo ? null : join(app.getPath('userData'), 'archive
 const settings = new Settings(demo ? null : join(app.getPath('userData'), 'settings.json'))
 const results = new Results(demo ? null : join(app.getPath('userData'), 'seen.json'), LINGER, () => win?.isFocused() ?? false)
 const alerts = new Alerts()
-/** The latest one for each session. Clicks on one that is no longer referenced would be lost. */
-const notifications = new Map<string, Notification>()
+const notices = new Notices()
 
 function alertAbout(session: Session): void {
   const key = viewKey(session)
@@ -56,12 +55,14 @@ function alertAbout(session: Session): void {
   const notification = new Notification({ title: session.name, body: `${labelFor(session)}\n${folder}` })
   notification.on('click', () => {
     if (!win) return
+    // The page opens it only after the window has focus. Until then the session open before would count as seen.
+    setViewing(key)
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
     win.webContents.send(CHANNELS.viewOpen, key)
   })
-  notifications.set(session.sessionId, notification)
+  notices.add(session, notification)
   notification.show()
   if (!win.isFocused()) win.flashFrame(true)
 }
@@ -76,13 +77,22 @@ const watcher = new SessionWatcher(
     if (!snapshot.ok) return
     // Asked even when alerts are off, so that turning them on brings up nothing old.
     const news = alerts.next(snapshot.sessions)
+    notices.update(snapshot.sessions, news)
     if (settings.alerts) news.forEach(alertAbout)
   },
   () => (win?.isVisible() && !win.isMinimized() ? VISIBLE_DELAY : HIDDEN_DELAY)
 )
 
-/** The user may have just seen a result. */
-const updateNew = () => watcher.update((sessions) => results.mark(sessions))
+const setViewing = (key: string | null) => {
+  viewing = key
+  results.setViewing(key)
+}
+
+/** The user may have just seen a result, or what a notification was about. */
+const updateSeen = () => {
+  if (win?.isFocused()) notices.close(viewing)
+  watcher.update((sessions) => results.mark(sessions))
+}
 
 const terminal = new Terminal({
   data: (id, data) => win?.webContents.send(CHANNELS.terminalData, id, data),
@@ -116,7 +126,7 @@ function createWindow(): void {
   win.on('restore', () => watcher.refresh())
   win.on('focus', () => {
     win?.flashFrame(false)
-    updateNew()
+    updateSeen()
   })
   // A reloaded page opens its terminal again, which redraws it.
   win.webContents.on('did-start-navigation', (details) => {
@@ -125,6 +135,8 @@ function createWindow(): void {
   win.on('closed', () => {
     win = null
     terminal.close()
+    // Windows would keep them, but nothing would answer a click.
+    notices.closeAll()
   })
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(page)
@@ -152,11 +164,11 @@ if (!demo && !app.requestSingleInstanceLock()) {
     win?.focus()
   })
   const onViewing = (key: string | null) => {
-    viewing = key
-    results.setViewing(key)
-    updateNew()
+    setViewing(key)
+    updateSeen()
   }
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing })
+  const onResume = (id: string) => alerts.resumed(id)
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, chooseFolder, onViewing, onResume })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()

@@ -48,9 +48,19 @@ describe('Archive', () => {
     const archive = new Archive(file, lastActive)
     expect(archivedIn(await archive.read(all))).toEqual(['rested', 'settling', 'silent'])
     expect(archivedIn(await new Archive(file).read(all))).toEqual(['rested', 'settling', 'silent'])
-    // Looking takes time, so only the first read does it.
-    await archive.read(all)
-    expect(lastActive).toHaveBeenCalledTimes(4)
+    // One on the board is not looked up.
+    expect(lastActive.mock.calls.flat().sort()).toEqual(['ran', 'rested', 'settling', 'silent'])
+  })
+
+  it('puts back a session that ran and stopped between two reads', async () => {
+    let active = Date.now() - 60_000
+    const archive = new Archive(file, async () => active)
+    archive.set('a', true)
+    const read = async () => archivedIn(await archive.read(reads(session('a'))))
+    expect([await read(), await read()]).toEqual([['a'], ['a']])
+    active = Date.now() + 60_000
+    expect(await read()).toEqual([])
+    expect(archivedIn(await new Archive(file).read(reads(session('a'))))).toEqual([])
   })
 
   it('looks again after a failed read, and keeps one archived again meanwhile', async () => {
