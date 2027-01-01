@@ -18,6 +18,17 @@ await checkWindow(async ({ app, page, shot }) => {
     await chooser.getByRole('button', { name: 'Choose another folder…' }).click()
     await clickNotification()
   }
+  /** Lets no start go on before `allowStart`. */
+  const holdStart = () => app.evaluate(({ ipcMain }) => {
+    const start = ipcMain._invokeHandlers.get('sessions:start')
+    const allowed = new Promise((resolve) => { globalThis.allowStart = resolve })
+    ipcMain.removeHandler('sessions:start')
+    ipcMain.handle('sessions:start', async (...args) => {
+      await allowed
+      return start(...args)
+    })
+  })
+  const allowStart = () => app.evaluate(() => globalThis.allowStart())
 
   // Get a notification to click, by covering the board while a session starts to need the user.
   await app.evaluate(({ BrowserWindow, Notification }) => {
@@ -93,10 +104,11 @@ await checkWindow(async ({ app, page, shot }) => {
   await close()
 
   // The same after following its advice to review the folder.
-  // A new failure in the same folder replaces the old one.
-  await failure.evaluate((e) => { e.dataset.old = 'yes' })
+  // A new failure in the same folder replaces the old one. Both look the same, so the start waits until the old one is gone.
+  await holdStart()
   await pickAndLeave('C:\\dev\\notes')
-  await page.locator('.snackbar[data-old]').waitFor({ state: 'detached' })
+  await failure.waitFor({ state: 'detached' })
+  await allowStart()
   await failure.waitFor()
   assert.equal(await failure.count(), 1)
   await close()
@@ -115,21 +127,13 @@ await checkWindow(async ({ app, page, shot }) => {
   await close()
 
   // It goes as soon as another start in its folder begins, and comes back if that fails too.
-  await app.evaluate(({ ipcMain }) => {
-    const start = ipcMain._invokeHandlers.get('sessions:start')
-    const allowed = new Promise((resolve) => { globalThis.allowStart = resolve })
-    ipcMain.removeHandler('sessions:start')
-    ipcMain.handle('sessions:start', async (...args) => {
-      await allowed
-      return start(...args)
-    })
-  })
+  await holdStart()
   await newSession()
   await chooser.locator('.snackbar', { hasText: 'No session was started in' }).waitFor()
   await chooser.getByRole('button', { name: 'Choose another folder…' }).click()
   await chooser.getByText('Starting…').waitFor()
   assert.equal(await failure.count(), 0)
-  await app.evaluate(() => globalThis.allowStart())
+  await allowStart()
   await failure.waitFor()
   await chooser.getByRole('button', { name: 'Cancel' }).click()
 
