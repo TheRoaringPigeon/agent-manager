@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-31: A new animation each day
+Every session card shows the same animation. It moves only while that session works, and otherwise stands still and fainter, so movement always means work. A random one comes each day, on the user's own clock, and each comes once before one comes again. One the user chooses stays for the rest of that day. The daily change can be turned off, and then the choice stays for good. Colours never change by themselves.
+
+The main process decides the day's animation and saves it in `settings.json`, so that restarting the app does not bring another. The page asks once a minute, which also covers midnight while the app is open.
+
+Colours are defined once, in `src/shared/appearance.ts`, because the window and the terminal need them as well as the page. A test checks that text is readable in every palette. Over an animation its contrast is lower, which the user accepted. Animations change only `transform` and `opacity`, to cost little on a full board, and stand still if Windows is set to show no animations or while an open session covers the board.
+
 ## 2026-12-31: Updates are offered at launch, before the board
 The installed app looks for a newer GitHub release when it starts, and asks in its own window before anything else. Yes downloads it, closes the app and starts the new version. No opens the board, and the next launch asks again. The user chose this over installing on exit, because the app can end without a normal exit, and because no terminal can be open yet. Sessions are read only after the answer, since a notification clicked during the question could not open its session. The cost is that the board waits for the check: usually a moment, and at most 5 seconds. Also, no session alerts come until the user has answered the question, or the message that an install failed. The taskbar button flashes instead.
 

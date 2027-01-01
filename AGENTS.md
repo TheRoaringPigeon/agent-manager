@@ -23,7 +23,9 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Remembering which sessions are archived | `src/main/archive.ts` |
 | Which finished sessions get the New badge | `src/main/results.ts` |
 | When a session causes a notification, and when that is closed | `src/main/alerts.ts`, showing it in `src/main/index.ts` |
-| Remembering whether alerts are on | `src/main/settings.ts` |
+| Remembering whether alerts are on, and how the app looks | `src/main/settings.ts` |
+| The colour palettes, the list of animations, and which one a day brings | `src/shared/appearance.ts`, saved by `src/main/settings.ts` |
+| How the animations on the cards look and move | `src/renderer/src/Art.tsx` and `art.css` |
 | Checking for a newer release and installing it | `src/main/updates.ts`, asking about it in `src/renderer/src/Update.tsx` |
 | Removing variables that programs we start must not inherit | `src/main/environment.ts` |
 | Running a session's terminal | `src/main/terminal.ts` |
@@ -34,7 +36,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Grouping by folder | `src/shared/workspaces.ts` |
 | Words for what a session is doing, and model names | `src/shared/labels.ts` |
 | Naming an open session | `src/shared/viewKey.ts` |
-| What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`) |
+| What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`, `Appearance.tsx` for choosing colours and animations) |
 | Content Security Policy | `electron.vite.config.ts` |
 | The installer and what goes in it | `electron-builder.yml`, what uninstalling also removes in `build/installer.nsh`, icon in `build/` (draw it in `icon.svg`, then run `make-icon.mjs`) |
 | Building a release on GitHub | `.github/workflows/release.yml` |

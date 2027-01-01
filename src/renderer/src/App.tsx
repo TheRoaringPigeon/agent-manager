@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { groupByFolder } from '../../shared/workspaces'
 import type { Session, Snapshot } from '../../shared/sessions'
 import { AlertSwitch } from './AlertSwitch'
+import { AppearanceButton, AppearanceDialog } from './Appearance'
 import { Archived } from './Archived'
 import { Board, plural } from './Board'
 import { NewSession, type FailedStart } from './NewSession'
@@ -58,15 +59,16 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
   // Remembered, so that reloading the page opens the same terminal again.
   const [openKey, setOpenKey] = useState(() => sessionStorage.getItem(OPEN))
   const [choosing, setChoosing] = useState(false)
+  const [styling, setStyling] = useState(false)
   const [tab, setTab] = useState<'board' | 'archived'>('board')
   /** The session just archived, until the user does something else, and why Undo failed. */
   const [notice, setNotice] = useState<{ key: string; problem?: string } | null>(null)
   /** Separate from the notice, because it must stay until the user has seen it or a start in that folder works. */
   const [failedStart, setFailedStart] = useState<FailedStart | null>(null)
-  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setNotice(null); setOpenKey(key) }, [])
+  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setStyling(false); setNotice(null); setOpenKey(key) }, [])
   const close = useCallback(() => { sessionStorage.removeItem(OPEN); setOpenKey(null) }, [])
   // Null means that the user can see the board. "covered" is no session's key.
-  const viewing = openKey ?? (choosing || tab !== 'board' ? 'covered' : null)
+  const viewing = openKey ?? (choosing || styling || tab !== 'board' ? 'covered' : null)
   useEffect(() => window.agentManager.setViewing(viewing), [viewing])
   useEffect(() => window.agentManager.onOpenView(open), [open])
   const session = sessions.find((s) => viewKey(s) === openKey)
@@ -114,6 +116,7 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
             </nav>
             {tab === 'board' && <span>{plural(onBoard.length, 'session')} · {plural(groupByFolder(onBoard).length, 'folder')}</span>}
             <AlertSwitch />
+            <AppearanceButton onClick={() => { setNotice(null); setStyling(true) }} />
             {newButton}
           </header>
           {startStatus}
@@ -129,6 +132,7 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
       )}
       {choosing && <NewSession sessions={sessions} onStarted={open} onWorked={onWorked} onFailedLater={setFailedStart}
         onClose={() => setChoosing(false)} />}
+      {styling && <AppearanceDialog onClose={() => setStyling(false)} />}
       {openKey && <SessionView key={openKey} id={terminalId(openKey)} session={session} outOfDate={outOfDate}
         onArchived={() => onArchived(openKey)} onClose={close} />}
     </>

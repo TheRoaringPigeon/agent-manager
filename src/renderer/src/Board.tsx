@@ -4,6 +4,8 @@ import type { Session } from '../../shared/sessions'
 import { timeAgo } from '../../shared/time'
 import { groupByFolder } from '../../shared/workspaces'
 import { labelFor } from '../../shared/labels'
+import { useAppearance } from './Appearance'
+import { Art } from './Art'
 import { viewKey } from '../../shared/viewKey'
 
 export function useNow(): number {
@@ -60,9 +62,11 @@ export function Board({ sessions, onOpen }: { sessions: Session[]; onOpen: (key:
 
 function Card({ session, now, onOpen }: { session: Session; now: number; onOpen: (key: string) => void }) {
   const newId = useId()
+  const { animation } = useAppearance().appearance
   const working = session.subagents.filter((s) => s.state === 'working').length
   return (
     <article className={`card state-${session.state}`} title={session.name}>
+      <Art animation={animation} moving={session.state === 'working'} />
       <h2><button aria-describedby={session.isNew ? newId : undefined} onClick={() => onOpen(viewKey(session))}>{session.name}</button></h2>
       <p>
         <span>

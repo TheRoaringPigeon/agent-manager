@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, screen, shell, type Display } from 'electron'
+import { PALETTES, type PaletteId } from '../shared/appearance'
 import { labelFor } from '../shared/labels'
 import { CHANNELS, type Session } from '../shared/sessions'
 import { viewKey } from '../shared/viewKey'
@@ -151,7 +152,8 @@ function createWindow(): void {
     // `keepPlace` shows it, once it is where it was.
     show: false,
     title: `agent-manager ${app.getVersion()}${variant ? ` (${variant})` : ''}`,
-    backgroundColor: '#1b212c',
+    // Also what the page shows until it knows the colours.
+    backgroundColor: PALETTES[settings.appearance.palette].colours.bg,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -207,8 +209,9 @@ if (!demo && !app.requestSingleInstanceLock()) {
     setViewing(key)
     updateSeen()
   }
+  const onPalette = (palette: PaletteId) => win?.setBackgroundColor(PALETTES[palette].colours.bg)
   const onResume = (id: string) => alerts.resumed(id)
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, updates, chooseFolder, onViewing, onResume })
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()

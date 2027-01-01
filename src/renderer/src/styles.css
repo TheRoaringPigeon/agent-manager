@@ -1,11 +1,5 @@
 :root {
-  color-scheme: dark;
-  --bg: #1b212c;
-  --raised: #262e3c;
-  --line: #394356;
-  --text: #edf0f5;
-  --muted: #a5afc0;
-  --failed: #ff8d85;
+  /* The colours are in shared/appearance.ts. Appearance.tsx puts them here as --bg, --raised and so on, together with color-scheme. */
   font: 14px/1.4 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
 }
 
@@ -14,10 +8,10 @@ html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); }
 h1, h2, p { margin: 0; }
 
-.tone-running { --tone: #6cc4ee; }
-.tone-attention { --tone: #ffab6b; }
-.tone-done { --tone: #83d6a1; }
-.tone-neutral { --tone: #a5afc0; }
+.tone-running { --tone: var(--running); }
+.tone-attention { --tone: var(--attention); }
+.tone-done { --tone: var(--done); }
+.tone-neutral { --tone: var(--muted); }
 
 .app { height: 100%; display: flex; flex-direction: column; }
 .warning { margin: 16px 24px 0; padding: 10px 12px; border: 1px solid var(--tone); border-radius: 8px; background: var(--raised); }
@@ -35,7 +29,7 @@ h1, h2, p { margin: 0; }
 .notice:focus { outline: none; }
 .notice > :first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .archived input { width: min(360px, 100%); padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; }
-.archived input:focus-visible { outline: 2px solid #6cc4ee; outline-offset: 2px; }
+.archived input:focus-visible { outline: 2px solid var(--running); outline-offset: 2px; }
 .archived ul { margin: 12px 0 0; padding: 0; list-style: none; }
 .archived li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .archived li > div { flex: 1; min-width: 0; }
@@ -54,7 +48,14 @@ tbody th, td { padding: 12px 8px; vertical-align: top; }
 .dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--tone); }
 .count { margin-left: 4px; color: var(--muted); font-weight: 400; }
 
-.card { position: relative; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.card { position: relative; isolation: isolate; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+/* Keeps the text readable on the animation. */
+.card:has(.art) :is(h2, p) { text-shadow: 0 0 3px var(--raised), 0 0 3px var(--raised), 0 0 6px var(--raised); }
+.card:has(.art) p { color: color-mix(in srgb, var(--muted) 35%, var(--text)); }
+.card:has(.art) .label { color: color-mix(in srgb, var(--tone) 60%, var(--text)); }
+.card.state-stopped:has(.art) .label { --tone: var(--muted); }
+.card.state-failed:has(.art) .label { --tone: var(--failed); }
+.card:has(.art) .new { text-shadow: none; }
 .card + .card { margin-top: 8px; }
 /* Not a column's colour, because it can be on a failed session too. */
 .new { margin-right: 6px; padding: 1px 7px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 600; }
@@ -72,7 +73,7 @@ tbody th, td { padding: 12px 8px; vertical-align: top; }
 .message { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px; text-align: center; }
 .message h1 { font-size: 20px; font-weight: 600; }
 .message:focus { outline: none; }
-.message progress { width: min(360px, 100%); accent-color: #83d6a1; }
+.message progress { width: min(360px, 100%); accent-color: var(--accent); }
 .choices { display: flex; gap: 8px; margin-top: 8px; }
 .message p { max-width: 60ch; color: var(--muted); }
 .message pre { max-width: 100%; max-height: 40vh; margin: 8px 0 0; padding: 12px; overflow: auto; border-radius: 8px; background: var(--raised); text-align: left; white-space: pre-wrap; }
@@ -80,10 +81,10 @@ tbody th, td { padding: 12px 8px; vertical-align: top; }
 button, select { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; cursor: pointer; }
 button:hover:not(:disabled), select:hover { border-color: var(--muted); }
 button:disabled { opacity: 0.6; cursor: default; }
-button:focus-visible, select:focus-visible { outline: 2px solid #6cc4ee; outline-offset: 2px; }
-.primary { border-color: transparent; background: #83d6a1; color: #14201a; font-weight: 600; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--running); outline-offset: 2px; }
+.primary { border-color: transparent; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .board > header .alerts { margin-left: auto; white-space: nowrap; cursor: pointer; }
-.alerts input { margin: 0 4px 0 0; accent-color: #83d6a1; vertical-align: -1px; }
+.alerts input { margin: 0 4px 0 0; accent-color: var(--accent); vertical-align: -1px; }
 .board > header .problem { color: var(--failed); }
 /* Hides the gap but not the element, so that screen readers keep watching it. */
 .board > header .problem:empty { margin-right: -12px; }
@@ -92,8 +93,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid #6cc4ee; outline
 .card h2 button { padding: 0; border: 0; background: none; text-align: left; font-weight: 600; }
 .card h2 button::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
 .card h2 button:focus-visible { outline: none; }
-.card h2 button:focus-visible::after { outline: 2px solid #6cc4ee; outline-offset: 2px; }
-.card:has(button):hover { background: #2e3849; }
+.card h2 button:focus-visible::after { outline: 2px solid var(--running); outline-offset: 2px; }
+.card:has(button):hover { background: var(--hover); }
 
 dialog { padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
 dialog::backdrop { background: rgb(0 0 0 / 55%); }
@@ -125,7 +126,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 /* The same width whatever it says, so that no other button moves under a double click. */
 .stop { min-width: 116px; }
 .chip { color: var(--tone); font-size: 12px; }
-.out-of-date { flex: none; color: #ffab6b; font-size: 12px; }
+.out-of-date { flex: none; color: var(--attention); font-size: 12px; }
 /* Hides the gap but not the element, so that screen readers keep watching it. */
 .out-of-date:empty { margin-right: -12px; }
 /* Two lines fit beside the buttons without a taller header, and leave room for the name. */
@@ -139,7 +140,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .new-session ul { max-height: 45vh; margin: 16px 0; padding: 0; overflow: auto; list-style: none; }
 .new-session li + li { margin-top: 8px; }
 .new-session li button { width: 100%; text-align: left; }
-.untrusted { display: grid; gap: 6px; justify-items: start; margin-top: 16px; padding: 12px; border: 1px solid #ffab6b; border-radius: 8px; }
+.untrusted { display: grid; gap: 6px; justify-items: start; margin-top: 16px; padding: 12px; border: 1px solid var(--attention); border-radius: 8px; }
 .untrusted .path { overflow-wrap: anywhere; }
 .trust[open] { display: flex; flex-direction: column; width: min(900px, calc(100vw - 32px)); height: min(520px, calc(100vh - 32px)); }
 .trust .terminal-box { margin: 12px 0; }
@@ -158,7 +159,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .subagents ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .subagents li + li { margin-top: 6px; }
 .subagents li button { width: 100%; padding: 8px 10px; text-align: left; }
-.subagents li button[aria-pressed='true'] { border-color: #6cc4ee; }
+.subagents li button[aria-pressed='true'] { border-color: var(--running); }
 .subagents .name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .details { color: var(--tone); font-size: 12px; }
 
@@ -166,13 +167,36 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .subagent > header { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
 .subagent h3 { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .output { flex: 1; min-height: 0; padding: 16px; overflow: auto; user-select: text; }
-.output:focus-visible { outline: 2px solid #6cc4ee; outline-offset: -2px; }
+.output:focus-visible { outline: 2px solid var(--running); outline-offset: -2px; }
 .entry { max-width: 90ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .entry + .entry { margin-top: 12px; }
 .entry h4 { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
 .entry.task, .entry.report { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
-.entry.report { border-color: #83d6a1; }
+.entry.report { border-color: var(--done); }
 .entry.tool { color: var(--muted); font: 12px/1.5 'Cascadia Mono', Consolas, monospace; }
 .entry.tool summary { cursor: pointer; }
 .entry.tool.failed summary { color: var(--failed); }
 .entry.tool pre { max-height: 40vh; margin: 6px 0 0; padding: 10px; overflow: auto; border-radius: 6px; background: var(--raised); font: inherit; white-space: pre-wrap; }
+
+.appearance-button { flex: none; align-self: center; padding: 6px 8px; }
+.appearance-button svg { display: block; width: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.appearance { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px; overflow: auto; }
+.appearance > header { display: flex; align-items: center; justify-content: space-between; }
+.appearance h2 { font-size: 16px; }
+.appearance p:not(.problem) { color: var(--muted); font-size: 12px; }
+.appearance fieldset { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
+.appearance legend { padding: 0; font-weight: 600; }
+.appearance input { margin: 0 6px 0 0; accent-color: var(--accent); vertical-align: -2px; }
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.options label { padding: 8px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.options label:hover { border-color: var(--muted); }
+.options label:has(:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.options label:has(:focus-visible) { outline: 2px solid var(--running); outline-offset: 2px; }
+.options input:focus-visible { outline: none; }
+.sample { position: relative; isolation: isolate; display: block; height: 52px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); }
+.sample .art { opacity: 0.8; }
+.palette { display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--bg); }
+.palette i { flex: 1; height: 22px; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); }
+.palette i:nth-child(2) { border-color: var(--running); }
+.palette i:last-child { border-color: transparent; background: var(--accent); }
+.appearance .rotate { display: inline-block; margin: 16px 0 2px; cursor: pointer; }
