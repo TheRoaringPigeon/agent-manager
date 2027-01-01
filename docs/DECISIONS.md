@@ -24,8 +24,12 @@ The installer is not signed, so the updater checks only the hash that comes with
 ## 2026-12-31: One card per conversation
 Claude lists a finished background session again for each normal terminal that resumed it. The board shows only one of these: the background session while it runs, otherwise the terminal that needs the user most, and the background session again once the terminals have closed. `parse.ts` decides this, so badges, alerts and the archive never see a conversation twice. The cost is that the session cannot be opened here while a terminal has it, which also keeps two programs from continuing one conversation at once.
 
-## 2026-12-31: A version tag makes a draft release
-Pushing a tag such as `v0.2.0` makes GitHub Actions check, build and test the app, and put the installer in a draft release. It refuses a tag that does not match `package.json` or is not on `main`. The draft is published by hand once its installer has been tried, because installed apps will offer every published release as an update. The cost is one more step for each release.
+## 2027-01-01: A merge into `main` makes a draft release
+Merging into `main` makes GitHub Actions check, build and test the app, and put the installer in a draft release, unless the version in `package.json` is already published. The user wanted no separate step for this. It replaces pushing a tag by hand: the tag is now created when the draft is published. A newer merge with the same version replaces the draft, so the installer on offer is always the one from `main`.
+
+The notes come from `docs/releases/<version>.md`, which Claude writes in the pull request that raises the version. Having Claude write them on GitHub was considered, but needs a secret in a public repo, costs usage for every release, and nobody would read them before they are used. The cost is that a version cannot be raised without notes.
+
+The draft is published by hand once its installer has been tried, because installed apps will offer every published release as an update, and nothing tests an update from the previous version.
 
 Versions are `0.minor.patch` for now: the minor number goes up when the user can do something new or something works differently, the patch number when a release only fixes things. `1.0.0` is for when the user says so. The window title shows the version. A published version is never replaced, only followed by a higher one, because apps that have it would not notice the change.
 

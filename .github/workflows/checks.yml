@@ -37,7 +37,14 @@ jobs:
         with:
           node-version: 26
           cache: npm
+      # Otherwise the release would fail after the merge into main.
+      - name: The version has release notes
+        shell: bash
+        run: |
+          notes="docs/releases/$(node -p 'require("./package.json").version').md"
+          [ -s "$notes" ] || { echo "::error::$notes is missing. It holds the release notes."; exit 1; }
       - id: install
+        if: ${{ !cancelled() }}
         run: npm ci
       - run: npm run typecheck
       # Each runs even if the one before failed, so that one run shows every problem.
