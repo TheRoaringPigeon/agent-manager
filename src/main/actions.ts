@@ -1,5 +1,6 @@
 import type { IpcMain } from 'electron'
-import { CHANNELS, TRUST_TERMINAL, type ArchiveResult, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
+import { readChoice, type PaletteId } from '../shared/appearance'
+import { CHANNELS, TRUST_TERMINAL, type AppearanceResult, type ArchiveResult, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
 import type { Archive } from './archive'
 import type { Backend } from './backend'
 import type { Ides } from './ides'
@@ -12,13 +13,15 @@ interface Parts {
   backend: Backend
   archive: Pick<Archive, 'set'>
   ides: Ides
-  settings: Pick<Settings, 'alerts' | 'setAlerts'>
+  settings: Pick<Settings, 'alerts' | 'setAlerts' | 'appearance' | 'setAppearance'>
   watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'start' | 'refresh' | 'setArchived'>
   terminal: Pick<Terminal, 'open' | 'end' | 'write' | 'resize' | 'close'>
   updates: Pick<Updates, 'check' | 'install'>
   chooseFolder: () => Promise<string | null>
   /** Called with what the page shows. See setViewing. */
   onViewing: (key: string | null) => void
+  /** Called when the user has chosen colours. */
+  onPalette: (palette: PaletteId) => void
   /** Called with the short id once opening a terminal resumes a session that was not running. */
   onResume: (id: string) => void
 }
@@ -38,7 +41,7 @@ function isSize(value: unknown): value is TerminalSize {
 const refused = (detail: string) => ({ ok: false, detail }) as const
 
 /** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
-export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, settings, watcher, terminal, updates, chooseFolder, onViewing, onResume }: Parts): void {
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume }: Parts): void {
   const chosen = new Set<string>()
   const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
     && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
@@ -122,6 +125,20 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archi
     } catch (error) {
       return refused(error instanceof Error ? error.message : String(error))
     }
+  })
+
+  ipc.handle(CHANNELS.appearanceGet, () => settings.appearance)
+
+  ipc.handle(CHANNELS.appearanceSet, (_event, value: unknown): AppearanceResult => {
+    const choice = readChoice(value)
+    if (Object.keys(choice).length === 0) return refused('Not a known choice.')
+    try {
+      settings.setAppearance(choice)
+    } catch (error) {
+      return refused(error instanceof Error ? error.message : String(error))
+    }
+    if (choice.palette) onPalette(choice.palette)
+    return { ok: true, appearance: settings.appearance }
   })
 
   ipc.on(CHANNELS.viewing, (_event, key: unknown) => {

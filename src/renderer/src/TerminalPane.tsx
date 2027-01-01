@@ -15,6 +15,8 @@ function openLink(uri: string): void {
   if (confirm(`Open this address in your browser?\n\n${address}`)) window.open(address)
 }
 
+const colour = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name)
+
 /** A live terminal. To reconnect, mount a new one with a different key. */
 export function TerminalPane({ id, open, onEnd }: {
   id: string
@@ -35,7 +37,8 @@ export function TerminalPane({ id, open, onEnd }: {
     const xterm = new Terminal({
       fontFamily: "'Cascadia Mono', Consolas, monospace",
       fontSize: 14,
-      theme: { background: '#1b212c', foreground: '#edf0f5' },
+      // The colours cannot change while it is open, because the dialog for that is on the board.
+      theme: { background: colour('--bg'), foreground: colour('--text') },
       // Without this, making the window taller loses lines from the history.
       windowsPty: { backend: 'conpty', buildNumber: api.windowsBuild },
       // Needed to choose the Unicode version below.

@@ -1,0 +1,64 @@
+/*
+ * The animations on the cards. They change only `transform` and `opacity`, which cost little even on many cards.
+ * Negative delays start each piece part of the way through, so that a still one looks good too.
+ * The box around it needs `isolation: isolate` and a position.
+ */
+.art { position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: 7px; opacity: 0.3; pointer-events: none; transition: opacity 0.6s; }
+.art.moving { opacity: 0.48; }
+.art * { position: absolute; animation: 0s linear infinite paused; }
+.art.moving * { animation-play-state: running; }
+/* An open session covers the board. */
+body:has(.session[open]) .board .art * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .art.moving * { animation-play-state: paused; } }
+
+.art svg { inset: 0 auto 0 0; width: 200%; height: 100%; }
+.art svg * { position: static; animation: none; }
+@keyframes art-slide { to { transform: translateX(-50%); } }
+
+/* A light that runs around the edge. The cover leaves only the edge and a glow. */
+.art-comet i { top: 50%; left: 50%; width: 150%; aspect-ratio: 1; margin: -75% 0 0 -75%; background: conic-gradient(transparent 55%, var(--glow) 80%, var(--running) 97%, transparent); animation-name: art-turn; animation-duration: 5s; animation-delay: -1.5s; }
+.art-comet b { inset: 2px; border-radius: 6px; background: var(--raised); opacity: 0.85; }
+@keyframes art-turn { to { transform: rotate(1turn); } }
+
+.art-tide svg { animation-name: art-slide; animation-duration: 9s; }
+.art-tide svg + svg { animation-duration: 6s; animation-direction: reverse; }
+.art-tide path { fill: var(--glow); opacity: 0.6; }
+.art-tide svg + svg path { fill: var(--running); opacity: 0.75; }
+
+.art-aurora i { top: -60%; width: 90%; height: 220%; background: radial-gradient(closest-side, var(--running), transparent); animation-name: art-drift; animation-duration: 9s; animation-direction: alternate; animation-timing-function: ease-in-out; animation-delay: -4s; }
+.art-aurora i:nth-child(2) { left: 30%; background: radial-gradient(closest-side, var(--done), transparent); animation-duration: 7s; animation-delay: -2s; }
+.art-aurora i:nth-child(3) { left: 50%; background: radial-gradient(closest-side, var(--glow), transparent); animation-duration: 11s; animation-delay: -6s; }
+@keyframes art-drift { from { transform: translate(-35%, -12%) scale(0.9); } to { transform: translate(35%, 12%) scale(1.2); } }
+
+.art-prism i { inset: -20% 0; background: linear-gradient(105deg, transparent 20%, var(--glow) 35%, var(--running) 48%, var(--done) 60%, var(--attention) 70%, transparent 82%); animation-name: art-sweep; animation-duration: 5s; animation-delay: -2.9s; }
+@keyframes art-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+.art-ripple i { top: calc(var(--nth) * 100%); left: calc(20% + var(--at) * 80%); width: 160px; aspect-ratio: 1; margin: -80px; border: 5px solid var(--running); border-radius: 50%; animation-name: art-ripple; animation-duration: 5s; animation-delay: calc(var(--size) * -5s); }
+.art-ripple i:nth-child(even) { border-color: var(--glow); }
+@keyframes art-ripple { from { transform: scale(0); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+
+.art-equalizer { display: flex; align-items: flex-end; gap: 3px; }
+.art-equalizer i { position: static; flex: 1; height: 90%; border-radius: 2px 2px 0 0; background: var(--running); transform-origin: bottom; animation-name: art-bar; animation-duration: calc(0.7s + var(--at) * 0.9s); animation-delay: calc(var(--nth) * -3s); animation-direction: alternate; animation-timing-function: ease-in-out; }
+.art-equalizer i:nth-child(3n) { background: var(--glow); }
+@keyframes art-bar { from { transform: scaleY(0.12); } to { transform: scaleY(1); } }
+
+.art-starfield b { inset: 0; background: radial-gradient(circle at 80% 20%, var(--glow), transparent 75%); }
+.art-starfield i { top: calc(var(--nth) * 100%); left: calc(var(--at) * 110%); width: calc(1.5px + var(--size) * 2px); aspect-ratio: 1; border-radius: 50%; background: var(--text); animation-name: art-star; animation-duration: calc(3s + var(--size) * 4s); animation-delay: calc(var(--nth) * -7s); }
+@keyframes art-star { from { transform: translateX(14px); opacity: 0; } 50% { opacity: 1; } to { transform: translateX(-14px); opacity: 0; } }
+
+/* Each piece is as tall as the card, so that it can rise by its own height. The bubble is inside it. */
+.art-bubbles { background: linear-gradient(transparent, var(--running)); }
+.art-bubbles i { inset: 0 auto 0 calc(var(--at) * 95%); width: calc(8px + var(--size) * 20px); animation-name: art-rise; animation-duration: calc(4s + var(--size) * 4s); animation-delay: calc(var(--nth) * -8s); }
+.art-bubbles i::after { content: ''; position: absolute; bottom: 0; width: 100%; aspect-ratio: 1; border: 1px solid var(--text); border-radius: 50%; background: radial-gradient(circle at 30% 30%, var(--text), var(--running) 45%); opacity: 0.7; }
+.art-bubbles i:nth-child(3n)::after { background: radial-gradient(circle at 30% 30%, var(--text), var(--glow) 45%); }
+@keyframes art-rise { from { transform: translateY(50%); } to { transform: translateY(-110%); } }
+
+.art-helix svg { animation-name: art-slide; animation-duration: 8s; }
+.art-helix path { fill: none; stroke: var(--running); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.art-helix path:last-child { stroke: var(--glow); }
+.art-helix line { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+/* Two frames in turn. */
+.art-neon i { inset: 0; border: 2px solid var(--running); border-radius: 7px; box-shadow: inset 0 0 22px var(--running); animation-name: art-pulse; animation-duration: 2.4s; animation-direction: alternate; animation-timing-function: ease-in-out; animation-delay: -0.8s; }
+.art-neon i + i { border-color: var(--glow); box-shadow: inset 0 0 22px var(--glow); animation-delay: -3.2s; }
+@keyframes art-pulse { from { opacity: 1; } to { opacity: 0.1; } }
