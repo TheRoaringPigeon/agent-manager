@@ -5,7 +5,7 @@ import { checkWindow } from './launch.mjs'
 await checkWindow(async ({ app, page, shot }) => {
   const view = page.locator('dialog.session')
   const chooser = page.locator('dialog.new-session')
-  const failure = page.locator('.notice', { hasText: 'No session was started in' })
+  const failure = page.locator('.snackbar', { hasText: 'No session was started in' })
   const upload = 'Fix the broken image upload'
   const open = (name) => page.locator('.card', { hasText: name }).getByRole('button').click()
   const close = () => view.getByRole('button', { name: 'Close' }).click()
@@ -76,29 +76,34 @@ await checkWindow(async ({ app, page, shot }) => {
   await close()
   assert.ok(await failure.isVisible())
 
-  // The next failure replaces it, with Claude's own words if trust is not the reason.
+  // A failure in another folder joins it, with Claude's own words if trust is not the reason.
   await pickAndLeave('C:\\Users\\demo')
   await failure.getByText('The home directory is trusted one session at a time').waitFor()
   await failure.getByText('C:\\Users\\demo').waitFor()
-  assert.equal(await failure.count(), 1)
+  assert.equal(await failure.count(), 2)
+  await shot('start-failure-two')
   await close()
 
   // It goes once a start in its folder works, also one that ends after the dialog closed. The demo refuses the home
   // folder only as written above, so this is the same folder but works.
   await pickAndLeave('c:/users/demo/')
-  await failure.waitFor({ state: 'detached' })
+  await failure.getByText('C:\\Users\\demo').waitFor({ state: 'detached' })
+  assert.equal(await failure.count(), 1, 'the other folder keeps its message')
   await view.getByRole('heading', { name: upload }).waitFor()
   await close()
 
   // The same after following its advice to review the folder.
+  // A new failure in the same folder replaces the old one.
+  await failure.evaluate((e) => { e.dataset.old = 'yes' })
   await pickAndLeave('C:\\dev\\notes')
-  await failure.getByText('Claude does not trust this folder yet').waitFor()
+  await page.locator('.snackbar[data-old]').waitFor({ state: 'detached' })
+  await failure.waitFor()
+  assert.equal(await failure.count(), 1)
   await close()
   await newSession()
   await chooser.getByRole('button', { name: 'notes' }).click()
   await chooser.getByRole('button', { name: 'Review and trust…' }).click()
   await chooser.locator('.xterm-rows').getByText('Trust this folder?').waitFor()
-  assert.ok(await failure.isVisible())
   await page.keyboard.press('y')
   await view.getByText('Demo terminal for 0000000b').waitFor()
   assert.equal(await failure.count(), 0)
@@ -109,10 +114,29 @@ await checkWindow(async ({ app, page, shot }) => {
   await failure.waitFor()
   await close()
 
+  // It goes as soon as another start in its folder begins, and comes back if that fails too.
+  await app.evaluate(({ ipcMain }) => {
+    const start = ipcMain._invokeHandlers.get('sessions:start')
+    const allowed = new Promise((resolve) => { globalThis.allowStart = resolve })
+    ipcMain.removeHandler('sessions:start')
+    ipcMain.handle('sessions:start', async (...args) => {
+      await allowed
+      return start(...args)
+    })
+  })
+  await newSession()
+  await chooser.locator('.snackbar', { hasText: 'No session was started in' }).waitFor()
+  await chooser.getByRole('button', { name: 'Choose another folder…' }).click()
+  await chooser.getByText('Starting…').waitFor()
+  assert.equal(await failure.count(), 0)
+  await app.evaluate(() => globalThis.allowStart())
+  await failure.waitFor()
+  await chooser.getByRole('button', { name: 'Cancel' }).click()
+
   // Archiving a session shows its own message as well.
   await open('Tidy up old notes')
   await view.getByRole('button', { name: 'Archive', exact: true }).click()
-  await page.locator('.notice', { hasText: 'Tidy up old notes' }).waitFor()
+  await page.locator('.snackbar', { hasText: 'Tidy up old notes' }).waitFor()
   assert.ok(await failure.isVisible())
   await shot('start-failure-and-archived')
 
@@ -136,7 +160,7 @@ for (const order of ['the click comes first', 'the click comes just after the qu
   await checkWindow(async ({ app, page }) => {
     const view = page.locator('dialog.session')
     const chooser = page.locator('dialog.new-session')
-    const failure = page.locator('.notice', { hasText: 'No session was started in' })
+    const failure = page.locator('.snackbar', { hasText: 'No session was started in' })
     const cards = () => page.locator('.card').count()
     /** Does what clicking a session's notification does. */
     const openOther = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('view:open', '00000002'))

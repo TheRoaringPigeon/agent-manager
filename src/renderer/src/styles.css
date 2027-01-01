@@ -25,9 +25,20 @@ h1, h2, p { margin: 0; }
 .board nav { display: flex; gap: 4px; }
 .board nav button { border-color: transparent; background: none; color: var(--muted); }
 .board nav button[aria-current] { border-color: var(--line); background: var(--raised); color: var(--text); }
-.notice { display: flex; align-items: center; gap: 12px; margin: 0 24px 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
-.notice:focus { outline: none; }
-.notice > :first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* No height of its own, so that nothing moves and no terminal is resized when a notification comes. */
+.notifications { position: relative; z-index: 20; flex: none; height: 0; }
+.notifications > div { position: absolute; top: 0; right: 24px; display: grid; grid-template-columns: minmax(0, 1fr); width: min(400px, calc(100vw - 80px)); max-height: calc(100vh - 150px); overflow: auto; pointer-events: none; }
+.session .notifications > div { top: 8px; right: 16px; }
+.notifications.corner { position: fixed; top: 16px; right: 0; width: 100%; }
+.snackbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 5px 6px 5px 12px; border: 1px solid var(--line); border-left: 3px solid var(--done); border-radius: 8px; background: var(--raised); text-align: left; pointer-events: auto; }
+.snackbar.is-problem { border-left-color: var(--failed); }
+.snackbar:focus { outline: none; }
+.snackbar .text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A reason is read in full, and can be copied. */
+.snackbar.is-problem .text { max-height: 30vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.snackbar button { flex: none; padding: 3px 10px; }
+.snackbar .dismiss { padding: 5px; border-color: transparent; background: none; color: var(--muted); }
+.snackbar .dismiss svg { display: block; width: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .archived input { width: min(360px, 100%); padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; }
 .archived input:focus-visible { outline: 2px solid var(--running); outline-offset: 2px; }
 .archived ul { margin: 12px 0 0; padding: 0; list-style: none; }
@@ -85,9 +96,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--running); 
 .primary { border-color: transparent; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .board > header .alerts { margin-left: auto; white-space: nowrap; cursor: pointer; }
 .alerts input { margin: 0 4px 0 0; accent-color: var(--accent); vertical-align: -1px; }
-.board > header .problem { color: var(--failed); }
 /* Hides the gap but not the element, so that screen readers keep watching it. */
-.board > header .problem:empty { margin-right: -12px; }
 
 /* The name is the button, and its hit area covers the whole card. */
 .card h2 button { padding: 0; border: 0; background: none; text-align: left; font-weight: 600; }
@@ -136,7 +145,6 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .new-session { width: min(520px, calc(100vw - 32px)); padding: 20px; }
 .new-session h2 { font-size: 16px; }
 .new-session p { margin-top: 4px; color: var(--muted); }
-.new-session .problem { color: var(--failed); }
 .new-session ul { max-height: 45vh; margin: 16px 0; padding: 0; overflow: auto; list-style: none; }
 .new-session li + li { margin-top: 8px; }
 .new-session li button { width: 100%; text-align: left; }
@@ -180,10 +188,13 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 
 .appearance-button { flex: none; align-self: center; padding: 6px 8px; }
 .appearance-button svg { display: block; width: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; }
-.appearance { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px; overflow: auto; }
-.appearance > header { display: flex; align-items: center; justify-content: space-between; }
+.appearance { width: min(640px, calc(100vw - 32px)); max-height: none; overflow: hidden; }
+.appearance > :last-child { max-height: calc(100vh - 34px); padding: 20px; overflow: auto; }
+/* Below the dialog's header, so that Close stays free. */
+.appearance .notifications.corner { top: 76px; }
+.appearance header { display: flex; align-items: center; justify-content: space-between; }
 .appearance h2 { font-size: 16px; }
-.appearance p:not(.problem) { color: var(--muted); font-size: 12px; }
+.appearance p { color: var(--muted); font-size: 12px; }
 .appearance fieldset { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
 .appearance legend { padding: 0; font-weight: 600; }
 .appearance input { margin: 0 6px 0 0; accent-color: var(--accent); vertical-align: -2px; }

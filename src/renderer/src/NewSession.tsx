@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { TRUST_TERMINAL, type Session, type StartResult } from '../../shared/sessions'
-import { groupByFolder } from '../../shared/workspaces'
+import { TRUST_TERMINAL, type Session } from '../../shared/sessions'
+import { folderKey, groupByFolder } from '../../shared/workspaces'
 import { Modal, nothingHasFocus } from './Modal'
+import { NotificationArea, useNotify } from './Notifications'
 import { TerminalPane } from './TerminalPane'
 
-/** Why a start failed, and the folder, because the user may have moved on. */
-export type FailedStart = Extract<StartResult, { ok: false }> & { cwd: string }
+/** One per folder, because a start in another folder says nothing about this one. */
+const about = (cwd: string) => `start:${folderKey(cwd)}`
 
-export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClose }: {
+export function NewSession({ sessions, onStarted, onClose }: {
   sessions: Session[]
   onStarted: (id: string) => void
-  /** A start in this folder worked, also if something else closed the dialog meanwhile. */
-  onWorked: (cwd: string) => void
-  /** A start failed after something else closed the dialog, so the reason has to be shown elsewhere. */
-  onFailedLater: (failed: FailedStart) => void
   onClose: () => void
 }) {
   const [starting, setStarting] = useState(false)
-  const [problem, setProblem] = useState<string>()
+  const notify = useNotify()
+  /** Names the folder, because the user may have moved on. */
+  const explain = (cwd: string, reason: string) =>
+    notify.show({ id: about(cwd), tone: 'problem', text: <>No session was started in <strong>{cwd}</strong>. {reason}</> })
   /** A folder Claude does not trust yet, and whether its trust prompt is open. */
   const [untrusted, setUntrusted] = useState<{ cwd: string; asking: boolean }>()
   const cancelled = useRef(false)
@@ -50,25 +50,25 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
     pressed.current = document.activeElement
     setUntrusted(undefined)
     setStarting(true)
-    setProblem(undefined)
+    // What went wrong last time is not true of this start.
+    notify.dismiss(about(cwd))
     const result = await window.agentManager.startSession(cwd)
     if (cancelled.current) {
       // Starting cannot be interrupted, so the unwanted session is stopped once it exists.
       if (result.ok) void window.agentManager.stopSession(result.id)
       return
     }
-    if (result.ok) onWorked(cwd)
     if (gone.current) {
-      // The user is looking at something else by now. A new session is on the board, but a failure would go unseen.
-      if (!result.ok) onFailedLater({ ...result, cwd })
+      // The user is looking at something else by now, and cannot be asked to trust the folder there.
+      if (!result.ok) explain(cwd, result.untrusted ? 'Claude does not trust this folder yet. To review it, choose the folder again in New session.' : result.detail)
       return
     }
     setStarting(false)
     if (result.ok) onStarted(result.id)
-    else if (!result.untrusted) setProblem(result.detail)
+    else if (!result.untrusted) explain(cwd, result.detail)
     else {
       setUntrusted({ cwd, asking: false })
-      if (asked) setProblem('The folder is still not trusted, so no session was started.')
+      if (asked) explain(cwd, 'The folder is still not trusted.')
     }
   }
 
@@ -76,7 +76,6 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
 
   const ask = (cwd: string) => {
     asking.current = cwd
-    setProblem(undefined)
     setUntrusted({ cwd, asking: true })
   }
 
@@ -93,9 +92,10 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
             if (detail === undefined) return void start(cwd, true)
             asking.current = null
             setUntrusted(undefined)
-            setProblem(detail)
+            explain(cwd, detail)
           }}
         />
+        <NotificationArea corner />
         <div className="actions"><span /><button onClick={cancel}>Cancel</button></div>
       </Modal>
     )
@@ -105,7 +105,7 @@ export function NewSession({ sessions, onStarted, onWorked, onFailedLater, onClo
     <Modal className="new-session" label="New session" onClose={cancel}>
       <h2>New session</h2>
       <p>{starting ? 'Starting…' : 'Which folder should Claude work in?'}</p>
-      {problem && <p className="problem" role="alert">{problem}</p>}
+      <NotificationArea corner />
       {untrusted && (
         <div className="untrusted" role="alert">
           <strong>Claude does not trust this folder yet</strong>

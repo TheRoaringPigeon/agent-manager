@@ -93,9 +93,36 @@ await checkWindow(async ({ app, page, shot }) => {
   await shot('appearance-narrow-board')
   await openDialog()
   await dialog.getByRole('radio', { name: 'Dark', exact: true }).click()
-  await dialog.getByText('Could not save this. Test reason').waitFor()
+  const problem = dialog.getByText('Could not save the appearance. Test reason')
+  await problem.waitFor()
   assert.ok(await dialog.getByRole('radio', { name: 'Nord' }).isChecked())
   await shot('appearance-narrow')
+  // It leaves Close free, in the smallest window and in the one the app first opens with.
+  for (const [width, height] of [[720, 420], [1200, 760]]) {
+    const before = await page.evaluate(() => innerHeight)
+    await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [width, height])
+    await page.waitForFunction((old) => innerHeight !== old, before)
+    const free = await dialog.getByRole('button', { name: 'Close' }).evaluate((e) => {
+      const { left, right, top, bottom } = e.getBoundingClientRect()
+      return [[left + 2, top + 2], [right - 2, bottom - 2]].every(([x, y]) => e.contains(document.elementFromPoint(x, y)))
+    })
+    assert.ok(free, `Close is free at ${width} x ${height}`)
+    await shot(`appearance-problem-${width}`)
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 600))
+  await page.waitForFunction(() => innerWidth <= 720)
+  // The reason can be seen and dismissed also with the dialog scrolled down.
+  const contents = dialog.locator('> :last-child')
+  await contents.evaluate((e) => e.scrollTo(0, e.scrollHeight))
+  assert.ok(await contents.evaluate((e) => e.scrollTop) > 0, 'the dialog has to scroll')
+  const isOnTop = () => problem.evaluate((e) => {
+    const { left, top, width, height } = e.getBoundingClientRect()
+    return e.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+  })
+  assert.ok(await isOnTop(), 'the reason is in view')
+  await shot('appearance-narrow-scrolled')
+  await dialog.getByRole('button', { name: 'Dismiss' }).click()
+  await problem.waitFor({ state: 'detached' })
   await close()
 
   // Until the page knows the colours, the window's own colour shows. Last, because it replaces the real answer.
