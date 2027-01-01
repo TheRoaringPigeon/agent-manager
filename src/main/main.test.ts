@@ -234,8 +234,14 @@ describe('claudeBackend', () => {
 
   it('starts a session in the chosen folder', async () => {
     execFile.mockResolvedValue({ stdout: '  claude attach a1b2c3d4    open in this terminal' })
-    expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual({ ok: true, id: 'a1b2c3d4' })
+    expect(await claudeBackend.startSession('C:\\dev\\app', false)).toEqual({ ok: true, id: 'a1b2c3d4' })
     expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['--bg'], expect.objectContaining({ cwd: 'C:\\dev\\app' }))
+  })
+
+  it('starts a session with remote control if asked', async () => {
+    execFile.mockResolvedValue({ stdout: '  claude attach a1b2c3d4    open in this terminal' })
+    expect(await claudeBackend.startSession('C:\\dev\\app', true)).toEqual({ ok: true, id: 'a1b2c3d4' })
+    expect(execFile).toHaveBeenCalledExactlyOnceWith(exe, ['--bg', '--remote-control'], expect.anything())
   })
 
   it('stops a session by id', async () => {
@@ -250,14 +256,14 @@ describe('claudeBackend', () => {
     })
     const refused = { ok: false, detail: 'Workspace not trusted. Run `claude` in C:\\dev\\app once and accept the trust prompt, then retry.' }
     fails(refused.detail)
-    expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual({ ...refused, untrusted: true })
+    expect(await claudeBackend.startSession('C:\\dev\\app', false)).toEqual({ ...refused, untrusted: true })
     expect(await claudeBackend.stopSession('a1b2c3d4')).toEqual(refused)
     // The trust prompt cannot help in the home folder.
     const home = 'Workspace not trusted. The home directory is trusted one session at a time — start this from an interactive terminal there, or from a project directory.'
     fails(home)
-    expect(await claudeBackend.startSession('C:\\Users\\someone')).toEqual({ ok: false, detail: home, untrusted: false })
+    expect(await claudeBackend.startSession('C:\\Users\\someone', false)).toEqual({ ok: false, detail: home, untrusted: false })
     execFile.mockRejectedValue(new Error('Something else'))
-    expect(await claudeBackend.startSession('C:\\dev\\app')).toEqual({ ok: false, detail: 'Something else', untrusted: false })
+    expect(await claudeBackend.startSession('C:\\dev\\app', false)).toEqual({ ok: false, detail: 'Something else', untrusted: false })
   })
 })
 

@@ -44,7 +44,8 @@ If this phase fails, revisit the stack before building more.
 ## 7. Next
 Each item needs its details settled with the user before it is built.
 - [x] Open in repository: a button in an open session opens its branch on GitHub, GitLab or Bitbucket. See "A repository button opens the session's branch" in `docs/DECISIONS.md`
-- [ ] Settings: a gear icon replaces the palette icon and opens a settings dialog. Colour palettes and animations become one section of it. What else goes in is still to be decided
+- [ ] Settings: a gear icon replaces the palette icon and opens a settings dialog, with sections for appearance, sessions (remote control, IDE, terminal text size), alerts, and the version with a check for updates. See "Settings apply at once" in `docs/DECISIONS.md`
+- [ ] Tray icon and starting with Windows: a toggle in the settings starts the app together with Windows, and a tray icon decides how it shows then. This is the next task
 - [x] Notification system: one consistent way to tell the user what happened inside the app, good or bad. See "Events are notifications, ongoing problems stay in place" in `docs/DECISIONS.md`
 
 ## Stretch

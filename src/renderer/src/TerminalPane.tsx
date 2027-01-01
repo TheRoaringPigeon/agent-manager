@@ -4,6 +4,7 @@ import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
 import type { Result, TerminalSize } from '../../shared/sessions'
+import { usePreferences } from './Preferences'
 
 /** What Claude Code reads as a new line rather than send. */
 const NEW_LINE = '\x1b\r'
@@ -25,6 +26,7 @@ export function TerminalPane({ id, open, onEnd }: {
   onEnd: (problem?: string) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
+  const { terminalSize } = usePreferences().preferences
   const latestOpen = useRef(open)
   const latestOnEnd = useRef(onEnd)
   useEffect(() => {
@@ -36,8 +38,8 @@ export function TerminalPane({ id, open, onEnd }: {
     const api = window.agentManager
     const xterm = new Terminal({
       fontFamily: "'Cascadia Mono', Consolas, monospace",
-      fontSize: 14,
-      // The colours cannot change while it is open, because the dialog for that is on the board.
+      fontSize: terminalSize,
+      // Neither this nor the colours can change while it is open, because the settings are on the board.
       theme: { background: colour('--bg'), foreground: colour('--text') },
       // Without this, making the window taller loses lines from the history.
       windowsPty: { backend: 'conpty', buildNumber: api.windowsBuild },
@@ -99,7 +101,7 @@ export function TerminalPane({ id, open, onEnd }: {
       api.closeTerminal(id)
       xterm.dispose()
     }
-  }, [id])
+  }, [id, terminalSize])
 
   return <div className="terminal-box" ref={box} />
 }

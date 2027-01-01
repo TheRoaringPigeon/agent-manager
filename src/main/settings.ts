@@ -1,13 +1,15 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { dayOf, FIRST_APPEARANCE, onDay, readSaved, withChoice, type Appearance, type SavedAppearance } from '../shared/appearance'
+import { FIRST_PREFERENCES, readPreferences, type Preferences } from '../shared/preferences'
 
 interface Saved {
   alerts: boolean
   appearance: SavedAppearance
+  preferences: Preferences
 }
 
-/** Remembers whether the user wants alerts, and how the app looks. Alerts are on unless a saved choice says otherwise. */
+/** Remembers whether the user wants alerts, how the app looks, and the other settings. Alerts are on unless a saved choice says otherwise. */
 export class Settings {
   private saved: Saved
   /** Why the file could not be read, until it can be. It still has the user's choices, so nothing may replace it. */
@@ -15,7 +17,7 @@ export class Settings {
 
   /** The demo has no file, so it forgets. It always starts with the same animation, so that tests see the same each time. */
   constructor(private readonly file: string | null, private readonly today = () => dayOf(new Date())) {
-    this.saved = { alerts: true, appearance: file ? FIRST_APPEARANCE : { ...FIRST_APPEARANCE, day: today() } }
+    this.saved = { alerts: true, appearance: file ? FIRST_APPEARANCE : { ...FIRST_APPEARANCE, day: today() }, preferences: FIRST_PREFERENCES }
     this.load()
   }
 
@@ -42,6 +44,16 @@ export class Settings {
   /** Throws if the choice cannot be saved, and then nothing has changed. */
   setAlerts(alerts: boolean): void {
     this.save({ ...this.current, alerts })
+  }
+
+  get preferences(): Preferences {
+    return this.current.preferences
+  }
+
+  /** Changes only what is given. Throws like `setAlerts`. */
+  setPreferences(choice: Partial<Preferences>): void {
+    const saved = this.current
+    this.save({ ...saved, preferences: { ...saved.preferences, ...choice } })
   }
 
   /** How the app looks today. The first call on a new day can bring another animation. */
@@ -80,11 +92,15 @@ export class Settings {
 
 /** A missing or damaged file gives the first values. Throws if the file cannot be read, for example while another program has it locked. */
 function read(file: string): Saved {
-  let saved: { alerts?: unknown; appearance?: unknown } | null = null
+  let saved: { alerts?: unknown; appearance?: unknown; preferences?: unknown } | null = null
   try {
     saved = JSON.parse(readFileSync(file, 'utf8'))
   } catch (error) {
     if (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
-  return { alerts: saved?.alerts !== false, appearance: readSaved(saved?.appearance) }
+  return {
+    alerts: saved?.alerts !== false,
+    appearance: readSaved(saved?.appearance),
+    preferences: { ...FIRST_PREFERENCES, ...readPreferences(saved?.preferences) }
+  }
 }

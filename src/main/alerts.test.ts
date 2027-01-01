@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../shared/sessions'
-import { Alerts, Notices } from './alerts'
+import { FIRST_PREFERENCES } from '../shared/preferences'
+import { Alerts, Notices, wantsAlert } from './alerts'
 
 const session = (rest: Partial<Session> = {}): Session => ({
   sessionId: 'a', id: '0000000a', name: 'n', cwd: 'C:\\dev', state: 'working', live: true, archived: false,
@@ -63,6 +64,21 @@ describe('Alerts', () => {
     expect(reads(session(), session({ state: 'done' }), session(), session({ state: 'stopped' }))).toEqual([false, false, false, false])
   })
 
+  it('alerts once about each result the user has not seen', () => {
+    const result = session({ state: 'done', isNew: true })
+    const seen = session({ state: 'done' })
+    expect(reads(session(), result, result, seen, seen)).toEqual([false, true, false, false, false])
+    // Worked again, also if the app did not notice that.
+    expect(reads(session(), result)).toEqual([false, true])
+    expect(reads(seen, result)).toEqual([false, true])
+  })
+
+  it('says nothing about results from before the app started, or of archived sessions', () => {
+    const result = session({ state: 'done', isNew: true })
+    expect(reads(result, result)).toEqual([false, false])
+    expect(reads(session(), { ...result, archived: true })).toEqual([false, false])
+  })
+
   it('ignores a failure it did not see happen, and archived sessions', () => {
     alerts.next([])
     expect(reads(session({ state: 'failed' }), session(), session({ state: 'failed', archived: true }))).toEqual([false, false, false])
@@ -89,6 +105,14 @@ describe('Alerts', () => {
     alerts.next([done, session()])
     expect(alerts.next([done, asks])).toEqual([asks])
     for (const list of [[done, asks], [asks, done], [done, asks]]) expect(alerts.next(list)).toEqual([])
+  })
+})
+
+describe('wantsAlert', () => {
+  it.each([['blocked', 'alertBlocked'], ['failed', 'alertFailed'], ['done', 'alertFinished']] as const)('goes by its own choice when a session is %s', (state, name) => {
+    const none = { ...FIRST_PREFERENCES, alertBlocked: false, alertFailed: false, alertFinished: false }
+    expect(wantsAlert(none, state)).toBe(false)
+    expect(wantsAlert({ ...none, [name]: true }, state)).toBe(true)
   })
 })
 

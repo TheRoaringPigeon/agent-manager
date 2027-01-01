@@ -2,12 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } fro
 import { groupByFolder } from '../../shared/workspaces'
 import type { Session, Snapshot } from '../../shared/sessions'
 import { AlertSwitch } from './AlertSwitch'
-import { AppearanceButton, AppearanceDialog } from './Appearance'
 import { Archived } from './Archived'
 import { Board, plural } from './Board'
 import { NewSession } from './NewSession'
 import { NotificationArea, useNotify } from './Notifications'
 import { SessionView } from './SessionView'
+import { SettingsButton, SettingsDialog } from './Settings'
 import { terminalId, viewKey } from '../../shared/viewKey'
 
 type Failure = Extract<Snapshot, { ok: false }>
@@ -60,13 +60,13 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
   // Remembered, so that reloading the page opens the same terminal again.
   const [openKey, setOpenKey] = useState(() => sessionStorage.getItem(OPEN))
   const [choosing, setChoosing] = useState(false)
-  const [styling, setStyling] = useState(false)
+  const [inSettings, setInSettings] = useState(false)
   const [tab, setTab] = useState<'board' | 'archived'>('board')
   const notify = useNotify()
-  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setStyling(false); notify.dismiss(ARCHIVED); setOpenKey(key) }, [notify])
+  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setInSettings(false); notify.dismiss(ARCHIVED); setOpenKey(key) }, [notify])
   const close = useCallback(() => { sessionStorage.removeItem(OPEN); setOpenKey(null) }, [])
   // Null means that the user can see the board. "covered" is no session's key.
-  const viewing = openKey ?? (choosing || styling || tab !== 'board' ? 'covered' : null)
+  const viewing = openKey ?? (choosing || inSettings || tab !== 'board' ? 'covered' : null)
   useEffect(() => window.agentManager.setViewing(viewing), [viewing])
   useEffect(() => window.agentManager.onOpenView(open), [open])
   const session = sessions.find((s) => viewKey(s) === openKey)
@@ -118,7 +118,7 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
             </nav>
             {tab === 'board' && <span>{plural(onBoard.length, 'session')} · {plural(groupByFolder(onBoard).length, 'folder')}</span>}
             <AlertSwitch />
-            <AppearanceButton onClick={() => { notify.dismiss(ARCHIVED); setStyling(true) }} />
+            <SettingsButton onClick={() => { notify.dismiss(ARCHIVED); setInSettings(true) }} />
             {newButton}
           </header>
           <NotificationArea />
@@ -126,7 +126,7 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
         </main>
       )}
       {choosing && <NewSession sessions={sessions} onStarted={open} onClose={() => setChoosing(false)} />}
-      {styling && <AppearanceDialog onClose={() => setStyling(false)} />}
+      {inSettings && <SettingsDialog onClose={() => setInSettings(false)} />}
       {openKey && <SessionView key={openKey} id={terminalId(openKey)} session={session} outOfDate={outOfDate}
         onArchived={(name) => onArchived(openKey, name)} onClose={close} />}
     </>

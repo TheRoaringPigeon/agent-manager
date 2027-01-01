@@ -14,7 +14,7 @@ export function AlertSwitch() {
     else notify.show({ id: 'alerts', tone: 'problem', text: `Could not turn alerts ${next ? 'on' : 'off'}. ${result.detail}` })
   }
   return (
-    <label className="alerts" title="Notify me when a session needs me or fails">
+    <label className="alerts" title="Notify me about sessions. Settings has the choices.">
       <input type="checkbox" role="switch" checked={on ?? false} disabled={on === null}
         onChange={(event) => void change(event.target.checked)} />
       Alerts

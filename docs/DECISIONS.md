@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2027-01-01: Settings apply at once, and remote control covers only sessions started here
+Settings is a dialog with its sections on the left. Each choice applies and is saved at once, in `settings.json`, except the IDE, which stays in the page's own storage with the arrow beside "Open in". The switch for all alerts stays on the board, so that silencing them takes one click, and the settings only choose which news counts.
+
+Remote control adds `--remote-control` when the app starts a session. Claude's own `remoteControlAtStartup` setting would also cover sessions started elsewhere, but the app would have to edit Claude's settings file, and the user did not want that. The cost is that a session keeps what it was started with, so the toggle changes nothing for existing ones.
+
+The alert about a finished session is off at first, and goes by the New badge. So it never comes for a session in another terminal, nor for a result the user has watched.
+
+An update can also be installed from the settings. Then the board goes away until it is done, so no terminal is open. Alerts still come meanwhile, but a click on one only brings the window forward, and marks nothing as seen.
+
 ## 2027-01-01: A repository button opens the session's branch, found in Git's own records
 "Open in GitHub" is beside the IDE button, in the strip of an open session. The user chose the session's branch over always the front page or its pull request, and only known sites: GitHub, GitLab and Bitbucket. For any other there is no button, because a web address guessed from a remote can be wrong. If `origin` is on another host, a remote on a known site is used only if it has the branch, because its front page could be another project's.
 

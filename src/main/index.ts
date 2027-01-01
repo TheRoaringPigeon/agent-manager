@@ -3,13 +3,13 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, screen, shell, type Display } from 'electron'
 import { PALETTES, type PaletteId } from '../shared/appearance'
 import { labelFor } from '../shared/labels'
-import { CHANNELS, type Session } from '../shared/sessions'
+import { CHANNELS, UPDATE_VIEW, type Session } from '../shared/sessions'
 import { viewKey } from '../shared/viewKey'
 import { groupByFolder } from '../shared/workspaces'
 import { claudeBackend } from './claude'
 import { demoBackend, demoFindRepository, demoIdes, demoOpenPage, demoUpdater } from './demo'
 import { addActions } from './actions'
-import { Alerts, Notices } from './alerts'
+import { Alerts, Notices, wantsAlert } from './alerts'
 import { Archive } from './archive'
 import { removeLauncherVariables } from './environment'
 import { installedIdes } from './ides'
@@ -70,12 +70,14 @@ function alertAbout(session: Session): void {
   const notification = new Notification({ title: session.name, body: `${labelFor(session)}\n${folder}` })
   notification.on('click', () => {
     if (!win) return
+    // The page cannot open it during an update, so it must not count as seen.
+    const canOpen = viewing !== UPDATE_VIEW
     // The page opens it only after the window has focus. Until then the session open before would count as seen.
-    setViewing(key)
+    if (canOpen) setViewing(key)
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
-    win.webContents.send(CHANNELS.viewOpen, key)
+    if (canOpen) win.webContents.send(CHANNELS.viewOpen, key)
   })
   notices.add(session, notification)
   notification.show()
@@ -98,7 +100,7 @@ const watcher = new SessionWatcher(
     // Asked even when alerts are off, so that turning them on brings up nothing old.
     const news = alerts.next(snapshot.sessions)
     notices.update(snapshot.sessions, news)
-    if (settings.alerts) news.forEach(alertAbout)
+    if (settings.alerts) news.filter(({ state }) => wantsAlert(settings.preferences, state)).forEach(alertAbout)
   },
   () => (win?.isVisible() && !win.isMinimized() ? VISIBLE_DELAY : HIDDEN_DELAY)
 )
@@ -215,7 +217,7 @@ if (!demo && !app.requestSingleInstanceLock()) {
   const outside = demo
     ? { ides: demoIdes, findRepository: demoFindRepository, openPage: demoOpenPage }
     : { ides: installedIdes, findRepository, openPage: (url: string) => shell.openExternal(url) }
-  addActions(ipcMain, { backend, archive, ...outside, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume })
+  addActions(ipcMain, { backend, archive, ...outside, settings, watcher, terminal, updates, version: app.getVersion(), chooseFolder, onViewing, onPalette, onResume })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()

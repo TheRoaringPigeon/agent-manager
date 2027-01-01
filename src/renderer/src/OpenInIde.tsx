@@ -5,15 +5,21 @@ import { useNotify } from './Notifications'
 
 const CHOICE = 'ide'
 
-/** Opens a session's folder in an IDE. Shows nothing if none is installed. */
-export function OpenInIde({ cwd }: { cwd: string }) {
-  const notify = useNotify()
+/** The installed IDEs, and the one that folders open in. It is undefined if none is installed. */
+export function useIdes() {
   const [ides, setIdes] = useState<Ide[]>([])
   const [choice, setChoice] = useState(() => localStorage.getItem(CHOICE))
   useEffect(() => { void window.agentManager.listIdes().then(setIdes) }, [])
-
   // The remembered one may have been removed since.
   const ide = ides.find((i) => i.id === choice) ?? ides[0]
+  const choose = (id: string) => { localStorage.setItem(CHOICE, id); setChoice(id) }
+  return { ides, ide, choose }
+}
+
+/** Opens a session's folder in an IDE. Shows nothing if none is installed. */
+export function OpenInIde({ cwd }: { cwd: string }) {
+  const notify = useNotify()
+  const { ides, ide, choose } = useIdes()
   if (!ide) return null
 
   const open = async () => {
@@ -32,7 +38,7 @@ export function OpenInIde({ cwd }: { cwd: string }) {
         <span className="ide-choice">
           <select
             aria-label="IDE to open folders in" value={ide.id}
-            onChange={({ target }) => { localStorage.setItem(CHOICE, target.value); setChoice(target.value) }}
+            onChange={({ target }) => choose(target.value)}
           >
             {ides.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>

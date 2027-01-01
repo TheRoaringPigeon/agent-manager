@@ -15,7 +15,8 @@ export interface Backend {
   attachCommand(id: string): Command | { error: string }
   /** The program that asks the user whether to trust a folder, and exits once they answer. */
   trustCommand(cwd: string): Command | { error: string }
-  startSession(cwd: string): Promise<StartResult>
+  /** With `remoteControl` it can be continued from the user's other devices, also after it was stopped and resumed. */
+  startSession(cwd: string, remoteControl: boolean): Promise<StartResult>
   stopSession(id: string): Promise<Result>
   /** When a session last did something, in epoch milliseconds. Null if that is not known. */
   lastActive(sessionId: string): Promise<number | null>

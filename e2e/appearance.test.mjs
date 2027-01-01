@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { checkWindow } from './launch.mjs'
 
 await checkWindow(async ({ app, page, shot }) => {
-  const dialog = page.getByRole('dialog', { name: 'Appearance' })
-  const openDialog = () => page.getByRole('button', { name: 'Appearance' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  const openDialog = () => page.getByRole('button', { name: 'Settings' }).click()
   const close = () => dialog.getByRole('button', { name: 'Close' }).click()
   const pick = async (name) => {
     await dialog.getByRole('radio', { name, exact: true }).click()
-    await page.waitForFunction((wanted) => [...document.querySelectorAll('.appearance :checked')].some((e) => e.parentElement.textContent === wanted), name)
+    await page.waitForFunction((wanted) => [...document.querySelectorAll('.settings :checked')].some((e) => e.parentElement.textContent === wanted), name)
   }
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   /** How many cards have moving and still pieces. */
@@ -112,7 +112,7 @@ await checkWindow(async ({ app, page, shot }) => {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 600))
   await page.waitForFunction(() => innerWidth <= 720)
   // The reason can be seen and dismissed also with the dialog scrolled down.
-  const contents = dialog.locator('> :last-child')
+  const contents = dialog.getByRole('region', { name: 'Appearance' })
   await contents.evaluate((e) => e.scrollTo(0, e.scrollHeight))
   assert.ok(await contents.evaluate((e) => e.scrollTop) > 0, 'the dialog has to scroll')
   const isOnTop = () => problem.evaluate((e) => {

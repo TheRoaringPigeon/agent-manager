@@ -1,5 +1,6 @@
 import type { IpcMain } from 'electron'
 import { readChoice, type PaletteId } from '../shared/appearance'
+import { readPreferences } from '../shared/preferences'
 import { CHANNELS, TRUST_TERMINAL, type AppearanceResult, type ArchiveResult, type OutputResult, type RepositoryResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
 import type { Archive } from './archive'
 import type { Backend } from './backend'
@@ -17,10 +18,12 @@ interface Parts {
   findRepository: FindRepository
   /** Opens a web page in the browser. */
   openPage: (url: string) => Promise<void>
-  settings: Pick<Settings, 'alerts' | 'setAlerts' | 'appearance' | 'setAppearance'>
+  settings: Pick<Settings, 'alerts' | 'setAlerts' | 'appearance' | 'setAppearance' | 'preferences' | 'setPreferences'>
   watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'start' | 'refresh' | 'setArchived'>
   terminal: Pick<Terminal, 'open' | 'end' | 'write' | 'resize' | 'close'>
-  updates: Pick<Updates, 'check' | 'install'>
+  updates: Pick<Updates, 'check' | 'checkAgain' | 'install'>
+  /** Of this copy of the app. */
+  version: string
   chooseFolder: () => Promise<string | null>
   /** Called with what the page shows. See setViewing. */
   onViewing: (key: string | null) => void
@@ -45,12 +48,14 @@ function isSize(value: unknown): value is TerminalSize {
 const refused = (detail: string) => ({ ok: false, detail }) as const
 
 /** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
-export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, findRepository, openPage, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume }: Parts): void {
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, findRepository, openPage, settings, watcher, terminal, updates, version, chooseFolder, onViewing, onPalette, onResume }: Parts): void {
   const chosen = new Set<string>()
   const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
     && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
 
   ipc.handle(CHANNELS.updateCheck, () => updates.check())
+  ipc.handle(CHANNELS.updateCheckAgain, () => updates.checkAgain())
+  ipc.handle(CHANNELS.appVersion, () => version)
   ipc.handle(CHANNELS.updateInstall, () => updates.install())
 
   ipc.handle(CHANNELS.get, () => {
@@ -67,7 +72,7 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archi
 
   ipc.handle(CHANNELS.start, async (_event, cwd: unknown): Promise<StartResult> => {
     if (!isKnownFolder(cwd)) return refused('Choose the folder again.')
-    const result = await backend.startSession(cwd)
+    const result = await backend.startSession(cwd, settings.preferences.remoteControl)
     watcher.refresh()
     return result
   })
@@ -163,6 +168,19 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archi
     }
     if (choice.palette) onPalette(choice.palette)
     return { ok: true, appearance: settings.appearance }
+  })
+
+  ipc.handle(CHANNELS.preferencesGet, () => settings.preferences)
+
+  ipc.handle(CHANNELS.preferencesSet, (_event, value: unknown): Result => {
+    const choice = readPreferences(value)
+    if (Object.keys(choice).length === 0) return refused('Not a known choice.')
+    try {
+      settings.setPreferences(choice)
+      return { ok: true }
+    } catch (error) {
+      return refused(error instanceof Error ? error.message : String(error))
+    }
   })
 
   ipc.on(CHANNELS.viewing, (_event, key: unknown) => {

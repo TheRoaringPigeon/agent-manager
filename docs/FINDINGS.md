@@ -2,6 +2,13 @@
 
 What we learned by trying things, mostly about how Claude Code behaves on Windows. Much of it is not documented and may change, so check the version named in each heading.
 
+## What starting with remote control found (Claude Code 2.1.358, Windows, 2027-01-01)
+
+- `claude --bg --remote-control` starts a background session with Remote Control on. The documentation does not mention background sessions. `claude logs` shows `/remote-control is active` and an address on claude.ai.
+- It was on again, by itself, after `claude stop` and `claude attach`.
+- In a folder that is not trusted it is refused with the same words as plain `--bg`.
+- `claude agents --json --all` does not say whether a session has it.
+
 ## What trying the updater found (electron-updater 6.8.11, Windows)
 
 The packaged app was pointed at a local server, first with a harmless program in place of the installer. Then a renamed copy of the app was installed and updated itself from 0.1.0 to 0.1.1 with a real installer. On 2026-12-31 the installed 0.1.0 also updated itself to 0.2.0, the first published release, from GitHub.
