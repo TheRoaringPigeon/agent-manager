@@ -83,13 +83,18 @@ await checkWindow(async ({ app, page, shot }) => {
   await page.evaluate(() => document.documentElement.addEventListener('mouseleave', () => { globalThis.mouseLeft = true }))
   for (let tries = 1; ; tries++) {
     await openIn('VS Code')
-    await good.hover()
+    // Before pointing, or a mouse that leaves right after it would be forgotten.
     await page.evaluate(() => { globalThis.mouseLeft = false })
+    await good.hover()
     if (tries === 1) await shot('notification-good')
-    // Longer than it stays otherwise.
-    await page.waitForTimeout(6_500)
+    const { x, y, width, height } = await good.boundingBox()
+    // Longer than it stays otherwise. Moving brings the mouse back when Windows says that it has left the window.
+    for (let end = Date.now() + 6_500, i = 0; Date.now() < end; i++) {
+      await page.mouse.move(x + width / 2 + i % 2, y + height / 2)
+      await page.waitForTimeout(100)
+    }
     if (await good.count() === 1) break
-    // Windows can say at any time that the mouse has left the window. Then it was right to go.
+    // If that happened just as its time was over, it was right to go.
     assert.ok(tries < 3 && await page.evaluate(() => globalThis.mouseLeft), 'it waits while pointed at')
   }
   await page.mouse.move(5, 5)
