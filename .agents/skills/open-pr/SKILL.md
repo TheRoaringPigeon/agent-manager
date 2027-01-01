@@ -16,7 +16,7 @@ Commit format and branch names are in `AGENTS.md`, under "Commits and pull reque
 - Look at `git status` and at every commit the PR would contain. One PR holds one change. If it holds several, suggest a split.
 - Commit only what belongs to the change. Tell the user about anything left over.
 - The base is `development`, unless the branch builds on another PR that is still open. Then the base is that PR's branch.
-- Only `development` itself goes into `main`, when the user asks to release. Open that PR with `--base main --head development`.
+- Only `development` itself goes into `main`, when the user asks to release. Open that PR with `--base main --head development`. Merging it builds a draft release, so follow the `release` skill.
 
 ## 2. Check
 
