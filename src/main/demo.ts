@@ -6,6 +6,7 @@ import type { Session } from '../shared/sessions'
 import type { Subagent, SubagentEntry } from '../shared/subagents'
 import type { Backend } from './backend'
 import type { Ides } from './ides'
+import type { FindRepository } from './repositories'
 import type { Updater } from './updates'
 
 const startedAt = Date.now()
@@ -175,6 +176,19 @@ export const demoBackend: Backend = {
 export const demoIdes: Ides = {
   list: () => [{ id: 'vscode', name: 'VS Code' }, { id: 'cursor', name: 'Cursor' }],
   open: async (id, folder) => (id === 'cursor' ? { ok: false, detail: `This folder no longer exists: ${folder}` } : { ok: true })
+}
+
+/** One site for each folder, and none for the others. One branch is not pushed. */
+export const demoFindRepository: FindRepository = async (folder, branch) => {
+  const showsBranch = branch !== null && branch !== 'feat/recipe-search'
+  if (/recipe-box/i.test(folder)) return { site: 'GitHub', url: 'https://github.com/demo/recipe-box', showsBranch }
+  if (/weather-station/i.test(folder)) return { site: 'GitLab', url: 'https://gitlab.com/demo/weather-station', showsBranch }
+  return null
+}
+
+/** Opens nothing. One site always fails, to show how that looks. */
+export const demoOpenPage = async (url: string): Promise<void> => {
+  if (url.includes('gitlab')) throw new Error('No browser was found.')
 }
 
 /** Used only with `--update`. Installs nothing, which also shows how a failure looks. */

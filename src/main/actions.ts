@@ -1,9 +1,10 @@
 import type { IpcMain } from 'electron'
 import { readChoice, type PaletteId } from '../shared/appearance'
-import { CHANNELS, TRUST_TERMINAL, type AppearanceResult, type ArchiveResult, type OutputResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
+import { CHANNELS, TRUST_TERMINAL, type AppearanceResult, type ArchiveResult, type OutputResult, type RepositoryResult, type Result, type StartResult, type TerminalSize } from '../shared/sessions'
 import type { Archive } from './archive'
 import type { Backend } from './backend'
 import type { Ides } from './ides'
+import type { FindRepository } from './repositories'
 import type { Settings } from './settings'
 import type { Terminal } from './terminal'
 import type { Updates } from './updates'
@@ -13,6 +14,9 @@ interface Parts {
   backend: Backend
   archive: Pick<Archive, 'set'>
   ides: Ides
+  findRepository: FindRepository
+  /** Opens a web page in the browser. */
+  openPage: (url: string) => Promise<void>
   settings: Pick<Settings, 'alerts' | 'setAlerts' | 'appearance' | 'setAppearance'>
   watcher: Pick<SessionWatcher, 'latest' | 'sessions' | 'start' | 'refresh' | 'setArchived'>
   terminal: Pick<Terminal, 'open' | 'end' | 'write' | 'resize' | 'close'>
@@ -41,7 +45,7 @@ function isSize(value: unknown): value is TerminalSize {
 const refused = (detail: string) => ({ ok: false, detail }) as const
 
 /** Everything the page can ask for. Arguments are checked here, because the page is not trusted. */
-export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume }: Parts): void {
+export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archive, ides, findRepository, openPage, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume }: Parts): void {
   const chosen = new Set<string>()
   const isKnownFolder = (cwd: unknown): cwd is string => typeof cwd === 'string'
     && (chosen.has(cwd) || watcher.sessions.some((s) => s.cwd === cwd))
@@ -113,6 +117,26 @@ export function addActions(ipc: Pick<IpcMain, 'handle' | 'on'>, { backend, archi
     const ide = ides.list().find((i) => i.id === id)
     if (!ide) return refused('It is not installed any more.')
     return isKnownFolder(cwd) ? ides.open(ide.id, cwd) : refused('This folder is no longer listed.')
+  })
+
+  // The page names only the session, so it cannot choose what the browser opens.
+  const repositoryOf = async (sessionId: unknown) => {
+    const session = watcher.sessions.find((s) => s.sessionId === sessionId)
+    return session ? findRepository(session.cwd, session.branch) : null
+  }
+
+  ipc.handle(CHANNELS.repositoryFind, async (_event, sessionId: unknown) => (await repositoryOf(sessionId))?.site ?? null)
+
+  ipc.handle(CHANNELS.repositoryOpen, async (_event, sessionId: unknown): Promise<RepositoryResult> => {
+    // Looks again, because the branch may have been pushed since.
+    const repository = await repositoryOf(sessionId)
+    if (!repository) return refused('Its repository can no longer be found.')
+    try {
+      await openPage(repository.url)
+      return { ok: true, showsBranch: repository.showsBranch }
+    } catch (error) {
+      return refused(error instanceof Error ? error.message : String(error))
+    }
   })
 
   ipc.handle(CHANNELS.alertsGet, () => settings.alerts)

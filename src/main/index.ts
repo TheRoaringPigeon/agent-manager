@@ -7,12 +7,13 @@ import { CHANNELS, type Session } from '../shared/sessions'
 import { viewKey } from '../shared/viewKey'
 import { groupByFolder } from '../shared/workspaces'
 import { claudeBackend } from './claude'
-import { demoBackend, demoIdes, demoUpdater } from './demo'
+import { demoBackend, demoFindRepository, demoIdes, demoOpenPage, demoUpdater } from './demo'
 import { addActions } from './actions'
 import { Alerts, Notices } from './alerts'
 import { Archive } from './archive'
 import { removeLauncherVariables } from './environment'
 import { installedIdes } from './ides'
+import { findRepository } from './repositories'
 import { Results } from './results'
 import { Settings } from './settings'
 import { Terminal } from './terminal'
@@ -211,7 +212,10 @@ if (!demo && !app.requestSingleInstanceLock()) {
   }
   const onPalette = (palette: PaletteId) => win?.setBackgroundColor(PALETTES[palette].colours.bg)
   const onResume = (id: string) => alerts.resumed(id)
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume })
+  const outside = demo
+    ? { ides: demoIdes, findRepository: demoFindRepository, openPage: demoOpenPage }
+    : { ides: installedIdes, findRepository, openPage: (url: string) => shell.openExternal(url) }
+  addActions(ipcMain, { backend, archive, ...outside, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()

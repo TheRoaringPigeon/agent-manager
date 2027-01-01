@@ -28,6 +28,7 @@ await checkWindow(async ({ app, page, shot }) => {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 420))
   await page.getByRole('button', { name: 'Fix the broken image upload' }).click()
   await view.getByRole('button', { name: 'Open in Cursor' }).waitFor()
+  await view.getByRole('button', { name: 'Open in GitHub' }).waitFor()
   const box = (locator) => locator.evaluate((e) => e.getBoundingClientRect().toJSON())
   const edge = (await box(view)).right
   assert.ok((await box(view.getByRole('button', { name: 'Close' }))).right < edge, 'Close is inside the window')
