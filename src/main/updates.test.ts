@@ -3,14 +3,19 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { githubUpdater, Updates, type Updater } from './updates'
 
-/** Stands in for the parts of NsisUpdater that download and install. */
-const library = vi.hoisted(() => ({ downloadUpdate: vi.fn(), install: vi.fn() }))
+/** Stands in for the parts of NsisUpdater that are used. `made` has each one that was created. */
+const library = vi.hoisted(() => ({ made: [] as object[], checkForUpdates: vi.fn(), downloadUpdate: vi.fn(), install: vi.fn() }))
 vi.mock('electron-updater', async () => {
   const events = await import('node:events')
   return {
     NsisUpdater: class extends events.EventEmitter {
+      checkForUpdates = library.checkForUpdates
       downloadUpdate = library.downloadUpdate
       install = library.install
+      constructor() {
+        super()
+        library.made.push(this)
+      }
     },
     CancellationToken: class {}
   }
@@ -60,6 +65,26 @@ describe('checking for an update', () => {
   })
 })
 
+describe('checking again because the user asked', () => {
+  it('finds a release that came out since the start, which can then be installed', async () => {
+    updater.check.mockResolvedValueOnce(null)
+    expect(await updates.check()).toBeNull()
+    expect(await updates.checkAgain()).toEqual({ ok: true, version: '0.2.0' })
+    expect(await updates.install()).toEqual({ ok: true })
+  })
+
+  it('says why it failed', async () => {
+    updater.check.mockRejectedValueOnce(new Error('offline'))
+    expect(await updates.checkAgain()).toEqual({ ok: false, detail: 'offline' })
+    expect(await new Updates(null, onProgress, onQuestion, quit).checkAgain()).toMatchObject({ ok: false })
+    updater.check.mockImplementation(never)
+    const answer = vi.fn()
+    void updates.checkAgain().then(answer)
+    await vi.advanceTimersByTimeAsync(21_000)
+    expect(answer).toHaveBeenCalledWith({ ok: false, detail: 'GitHub did not answer within 20 seconds.' })
+  })
+})
+
 describe('asking for the user', () => {
   it('does not when there is no update', async () => {
     updater.check.mockResolvedValue(null)
@@ -83,12 +108,15 @@ describe('starting the downloaded installer', () => {
   const start = async (file: string) => {
     library.downloadUpdate.mockResolvedValue([file])
     const github = githubUpdater()
+    await github.check()
     await github.download(onProgress, new AbortController().signal)
     await github.install()
   }
   // The answer comes from setImmediate.
   beforeEach(() => {
     vi.useRealTimers()
+    library.made.length = 0
+    library.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.2.0' } })
     library.install.mockReturnValue(true)
   })
 
@@ -107,6 +135,49 @@ describe('starting the downloaded installer', () => {
       return true
     })
     await expect(start(here)).rejects.toThrow('The installer could not be started.')
+  })
+
+  it('fails when the library refuses without reporting an error', async () => {
+    library.install.mockReturnValue(false)
+    await expect(start(here)).rejects.toThrow('The installer could not be started.')
+  })
+
+  it('really tries again after another check', async () => {
+    // Like the library, which ignores every install after the first.
+    const tried = new Set<unknown>()
+    library.install.mockImplementation(function (this: EventEmitter) {
+      if (tried.has(this)) return false
+      tried.add(this)
+      if (tried.size === 1) this.emit('error', new Error('spawn EACCES'))
+      return tried.size > 1
+    })
+    library.downloadUpdate.mockImplementation(async function (this: EventEmitter) {
+      this.emit('download-progress', { percent: 40 })
+      return [here]
+    })
+    const github = githubUpdater()
+    const attempt = async () => {
+      expect(await github.check()).toBe('0.2.0')
+      await github.download(onProgress, new AbortController().signal)
+      await github.install()
+    }
+    await expect(attempt()).rejects.toThrow('The installer could not be started.')
+    await expect(attempt()).resolves.toBeUndefined()
+    expect(onProgress).toHaveBeenCalledTimes(2)
+    expect(library.made).toHaveLength(2)
+    for (const one of library.made) {
+      expect(one).toMatchObject({ logger: null, autoDownload: false, autoInstallOnAppQuit: false, disableWebInstaller: true })
+    }
+  })
+
+  it('installs what was downloaded, also if another check ends meanwhile', async () => {
+    library.downloadUpdate.mockResolvedValue([here])
+    const github = githubUpdater()
+    await github.check()
+    await github.download(onProgress, new AbortController().signal)
+    await github.check()
+    await github.install()
+    expect(library.install.mock.contexts[0]).toBe(library.made[0])
   })
 })
 

@@ -1,4 +1,5 @@
 import type { Appearance } from './appearance'
+import type { Preferences } from './preferences'
 import type { Subagent, SubagentOutput } from './subagents'
 
 /** What a session is doing. This never refers to board columns; see columns.ts. */
@@ -49,6 +50,9 @@ export type StartResult =
 
 export type AppearanceResult = { ok: true; appearance: Appearance } | { ok: false; detail: string }
 
+/** The version of a newer release, or null if there is none. */
+export type UpdateCheck = { ok: true; version: string | null } | { ok: false; detail: string }
+
 export type ArchiveResult =
   | { ok: true }
   /** `running` if that is why it was refused. */
@@ -70,6 +74,9 @@ export interface TerminalSize {
 /** Names the terminal that shows Claude's trust prompt, in place of a session's short id. */
 export const TRUST_TERMINAL = 'trust'
 
+/** What the page tells setViewing from the start of an install until the board is back. No session can be opened then. */
+export const UPDATE_VIEW = 'updating'
+
 /** Channel names shared by the main process and the preload script. */
 export const CHANNELS = {
   get: 'sessions:get',
@@ -88,6 +95,8 @@ export const CHANNELS = {
   alertsSet: 'alerts:set',
   appearanceGet: 'appearance:get',
   appearanceSet: 'appearance:set',
+  preferencesGet: 'preferences:get',
+  preferencesSet: 'preferences:set',
   viewing: 'view:changed',
   viewOpen: 'view:open',
   terminalOpen: 'terminal:open',
@@ -98,6 +107,8 @@ export const CHANNELS = {
   terminalData: 'terminal:data',
   terminalExit: 'terminal:exit',
   updateCheck: 'update:check',
+  updateCheckAgain: 'update:check-again',
+  appVersion: 'app:version',
   updateInstall: 'update:install',
   updateProgress: 'update:progress'
 } as const
@@ -108,6 +119,10 @@ export interface AgentManagerApi {
   windowsBuild: number
   /** The version of a newer release. Null if there is none, or if that cannot be found out quickly. */
   checkForUpdate(): Promise<string | null>
+  /** Looks again, and says what went wrong if that fails. */
+  checkForUpdateAgain(): Promise<UpdateCheck>
+  /** The version of this copy of the app. */
+  getVersion(): Promise<string>
   /** Downloads and installs it, which closes the app. Answers only if that failed, or just before the app closes. */
   installUpdate(): Promise<Result>
   /** Called with percentages while it downloads. */
@@ -142,6 +157,10 @@ export interface AgentManagerApi {
   getAppearance(): Promise<Appearance>
   /** Changes only what is given, and answers with all of it. */
   setAppearance(choice: Partial<Appearance>): Promise<AppearanceResult>
+  /** The other settings. */
+  getPreferences(): Promise<Preferences>
+  /** Changes only what is given. */
+  setPreferences(choice: Partial<Preferences>): Promise<Result>
   /** Tells the app what the user can see, so that it does not alert about that: a view key, null for the board, or any other text. */
   setViewing(key: string | null): void
   /** Called with a view key when the user clicks a notification. */

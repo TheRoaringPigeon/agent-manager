@@ -11,6 +11,8 @@ const api: AgentManagerApi = {
   // The version looks like 10.0.26300.
   windowsBuild: Number(process.getSystemVersion().split('.')[2]),
   checkForUpdate: () => ipcRenderer.invoke(CHANNELS.updateCheck),
+  checkForUpdateAgain: () => ipcRenderer.invoke(CHANNELS.updateCheckAgain),
+  getVersion: () => ipcRenderer.invoke(CHANNELS.appVersion),
   installUpdate: () => ipcRenderer.invoke(CHANNELS.updateInstall),
   onUpdateProgress: (listener) => subscribe(CHANNELS.updateProgress, listener),
   getSnapshot: () => ipcRenderer.invoke(CHANNELS.get),
@@ -29,6 +31,8 @@ const api: AgentManagerApi = {
   setAlerts: (on) => ipcRenderer.invoke(CHANNELS.alertsSet, on),
   getAppearance: () => ipcRenderer.invoke(CHANNELS.appearanceGet),
   setAppearance: (choice) => ipcRenderer.invoke(CHANNELS.appearanceSet, choice),
+  getPreferences: () => ipcRenderer.invoke(CHANNELS.preferencesGet),
+  setPreferences: (choice) => ipcRenderer.invoke(CHANNELS.preferencesSet, choice),
   setViewing: (key) => ipcRenderer.send(CHANNELS.viewing, key),
   onOpenView: (listener) => subscribe(CHANNELS.viewOpen, listener),
   openTerminal: (id, size) => ipcRenderer.invoke(CHANNELS.terminalOpen, id, size),

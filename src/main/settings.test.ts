@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmdirSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { FIRST_PREFERENCES } from '../shared/preferences'
 import { Settings } from './settings'
 
 let folder: string
@@ -25,6 +26,17 @@ describe('Settings', () => {
     const damaged = join(folder, 'settings.json')
     writeFileSync(damaged, content)
     expect(new Settings(damaged).alerts).toBe(true)
+  })
+
+  it('remembers the other settings, one by one, and replaces only damaged ones', () => {
+    const settings = new Settings(file)
+    expect(settings.preferences).toEqual(FIRST_PREFERENCES)
+    settings.setPreferences({ terminalSize: 18 })
+    settings.setPreferences({ remoteControl: true })
+    settings.setAlerts(false)
+    expect(new Settings(file).preferences).toEqual({ ...FIRST_PREFERENCES, terminalSize: 18, remoteControl: true })
+    writeFileSync(file, JSON.stringify({ preferences: { terminalSize: 1, alertBlocked: 'no', alertFinished: true } }))
+    expect(new Settings(file).preferences).toEqual({ ...FIRST_PREFERENCES, alertFinished: true })
   })
 
   it('changes nothing if the choice cannot be saved', () => {

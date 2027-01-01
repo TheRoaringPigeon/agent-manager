@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FIRST_PREFERENCES } from '../shared/preferences'
 import { CHANNELS, TRUST_TERMINAL, type Session, type Snapshot } from '../shared/sessions'
 import { addActions } from './actions'
 import { parseStartedId } from './parse'
@@ -31,12 +32,13 @@ const terminal = { open: vi.fn(() => ({ ok: true as const })), end: vi.fn(), wri
 const refresh = vi.fn()
 const archive = { set: vi.fn() }
 const appearance = { palette: 'nord', animation: 'tide', rotate: true } as const
-const settings = { alerts: true, setAlerts: vi.fn(), appearance, setAppearance: vi.fn() }
+const preferences = { ...FIRST_PREFERENCES, remoteControl: true }
+const settings = { alerts: true, setAlerts: vi.fn(), appearance, setAppearance: vi.fn(), preferences, setPreferences: vi.fn() }
 const onPalette = vi.fn()
 const onViewing = vi.fn()
 const onResume = vi.fn()
 const watcher = { latest: failed as Snapshot, sessions: [listed], refresh, setArchived: vi.fn(), start: vi.fn() }
-const updates = { check: vi.fn(async () => '0.2.0'), install: vi.fn(async () => ({ ok: true as const })) }
+const updates = { check: vi.fn(async () => '0.2.0'), checkAgain: vi.fn(async () => ({ ok: true as const, version: null })), install: vi.fn(async () => ({ ok: true as const })) }
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
 
 beforeEach(() => {
@@ -46,7 +48,7 @@ beforeEach(() => {
   watcher.sessions = [listed]
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, archive, ides, findRepository, openPage, settings, terminal, updates, watcher, onViewing, onPalette, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, archive, ides, findRepository, openPage, settings, terminal, updates, version: '1.2.3', watcher, onViewing, onPalette, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
@@ -64,6 +66,7 @@ describe('actions', () => {
     await call(CHANNELS.chooseFolder)
     expect(await call(CHANNELS.start, 'C:\\dev\\chosen')).toEqual({ ok: true, id: '0000000b' })
     expect(await call(CHANNELS.start, listed.cwd)).toMatchObject({ ok: true })
+    expect(backend.startSession).toHaveBeenLastCalledWith(listed.cwd, true)
     expect(refresh).toHaveBeenCalledTimes(2)
   })
 
@@ -89,6 +92,16 @@ describe('actions', () => {
     expect(settings.setAlerts).toHaveBeenCalledWith(false)
     settings.setAlerts.mockImplementationOnce(() => { throw new Error('disk full') })
     expect(call(CHANNELS.alertsSet, true)).toEqual({ ok: false, detail: 'disk full' })
+  })
+
+  it('checks and saves the other settings', () => {
+    expect(call(CHANNELS.preferencesGet)).toEqual(preferences)
+    for (const bad of [null, 14, {}, { terminalSize: 500 }, { remoteControl: 'yes' }]) expect(call(CHANNELS.preferencesSet, bad)).toMatchObject({ ok: false })
+    expect(settings.setPreferences).not.toHaveBeenCalled()
+    expect(call(CHANNELS.preferencesSet, { terminalSize: 18, alertFailed: 'no', other: 1 })).toEqual({ ok: true })
+    expect(settings.setPreferences).toHaveBeenCalledExactlyOnceWith({ terminalSize: 18 })
+    settings.setPreferences.mockImplementationOnce(() => { throw new Error('disk full') })
+    expect(call(CHANNELS.preferencesSet, { alertFailed: false })).toEqual({ ok: false, detail: 'disk full' })
   })
 
   it('passes on which session is open', () => {

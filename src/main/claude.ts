@@ -80,11 +80,11 @@ function trustCommand(cwd: string): Command | { error: string } {
 /** Not the home folder's refusal, which starts the same. Trust there is never recorded, so its prompt cannot help. */
 const NEEDS_TRUST = /^Workspace not trusted\. Run `claude` in .+ accept the trust prompt/m
 
-async function startSession(cwd: string): Promise<StartResult> {
+async function startSession(cwd: string, remoteControl: boolean): Promise<StartResult> {
   const claude = findClaude()
   if ('error' in claude) return { ok: false, detail: NOT_FOUND }
   try {
-    const output = await runClaude(claude.path, ['--bg'], cwd)
+    const output = await runClaude(claude.path, ['--bg', ...(remoteControl ? ['--remote-control'] : [])], cwd)
     const id = parseStartedId(output)
     return id ? { ok: true, id } : { ok: false, detail: output.trim() || 'Claude did not say which session it started.' }
   } catch (error) {

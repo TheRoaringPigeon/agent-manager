@@ -1,11 +1,19 @@
+import type { Preferences } from '../shared/preferences'
 import type { Session } from '../shared/sessions'
 import { viewKey } from '../shared/viewKey'
 
-/** Decides which sessions have started to need the user, by comparing each list with what was seen before. */
+/** Whether the user wants alerts about sessions in this state. */
+export function wantsAlert({ alertBlocked, alertFailed, alertFinished }: Preferences, state: Session['state']): boolean {
+  return state === 'done' ? alertFinished : state === 'failed' ? alertFailed : alertBlocked
+}
+
+/** Decides which sessions have started to need the user or have a new result, by comparing each list with what was seen before. */
 export class Alerts {
   private started = false
   // Both maps use view keys, because a conversation's waits in a normal terminal and in the background are separate.
   private readonly states = new Map<string, Session['state']>()
+  /** Those listed last time as finished with a result the user had not seen. */
+  private unseen = new Set<string>()
   /** Waits that need no more alerts, with their reason. Null if the reason was not known, which covers any. */
   private readonly handled = new Map<string, string | null>()
 
@@ -14,6 +22,7 @@ export class Alerts {
     const news = sessions.filter((session) => this.isNews(session))
     const first = !this.started
     this.started = true
+    this.unseen = new Set(sessions.filter(isUnseen).map(viewKey))
     return first ? [] : news.filter((session) => !session.archived)
   }
 
@@ -32,6 +41,8 @@ export class Alerts {
     this.states.set(key, state)
     if (state !== 'blocked') {
       this.handled.delete(key)
+      // Goes by the New badge, because stopping or resuming a session also makes Claude list it as done again.
+      if (isUnseen(session)) return before !== undefined && !this.unseen.has(key)
       return state === 'failed' && before !== undefined && before !== 'failed'
     }
     const handled = this.handled.get(key)
@@ -47,6 +58,8 @@ export class Alerts {
     return handled === undefined || (handled !== null && handled !== waitingFor)
   }
 }
+
+const isUnseen = ({ state, isNew }: Session) => state === 'done' && isNew
 
 /** The notifications still listed by Windows: at most one for each session, and only while it is true and not yet seen. */
 export class Notices {

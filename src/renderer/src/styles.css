@@ -189,18 +189,30 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .entry.tool.failed summary { color: var(--failed); }
 .entry.tool pre { max-height: 40vh; margin: 6px 0 0; padding: 10px; overflow: auto; border-radius: 6px; background: var(--raised); font: inherit; white-space: pre-wrap; }
 
-.appearance-button { flex: none; align-self: center; padding: 6px 8px; }
-.appearance-button svg { display: block; width: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; }
-.appearance { width: min(640px, calc(100vw - 32px)); max-height: none; overflow: hidden; }
-.appearance > :last-child { max-height: calc(100vh - 34px); padding: 20px; overflow: auto; }
+.settings-button { flex: none; align-self: center; padding: 6px 8px; }
+.settings-button svg { display: block; width: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+/* A fixed height, so that nothing moves when the section changes. */
+.settings { width: min(800px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); max-height: none; overflow: hidden; }
+.settings[open] { display: flex; flex-direction: column; }
+.settings > header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 /* Below the dialog's header, so that Close stays free. */
-.appearance .notifications.corner { top: 76px; }
-.appearance header { display: flex; align-items: center; justify-content: space-between; }
-.appearance h2 { font-size: 16px; }
-.appearance p { color: var(--muted); font-size: 12px; }
-.appearance fieldset { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
-.appearance legend { padding: 0; font-weight: 600; }
-.appearance input { margin: 0 6px 0 0; accent-color: var(--accent); vertical-align: -2px; }
+.settings .notifications > div { top: 8px; }
+.settings h2, .settings h3 { margin: 0; font-size: 16px; }
+.settings p { color: var(--muted); font-size: 12px; }
+.sections { flex: 1; min-height: 0; display: flex; }
+.sections nav { flex: none; width: 140px; display: flex; flex-direction: column; gap: 4px; padding: 12px; border-right: 1px solid var(--line); }
+.sections nav button { border-color: transparent; background: none; text-align: left; }
+.sections nav button:hover { background: var(--raised); }
+.sections nav button[aria-current] { background: var(--hover); font-weight: 600; }
+.sections section { flex: 1; min-width: 0; padding: 16px 20px 20px; overflow: auto; }
+.settings fieldset { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
+.settings legend { padding: 0; font-weight: 600; }
+.settings input { margin: 0 6px 0 0; accent-color: var(--accent); vertical-align: -2px; }
+.setting { margin-top: 16px; }
+.setting p { margin-top: 4px; max-width: 65ch; }
+.setting label { cursor: pointer; }
+.setting select { margin-left: 8px; }
+.text-sample { margin-top: 8px; padding: 10px 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; font-family: 'Cascadia Mono', Consolas, monospace; white-space: nowrap; }
 .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
 .options label { padding: 8px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .options label:hover { border-color: var(--muted); }
@@ -213,4 +225,4 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .palette i { flex: 1; height: 22px; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); }
 .palette i:nth-child(2) { border-color: var(--running); }
 .palette i:last-child { border-color: transparent; background: var(--accent); }
-.appearance .rotate { display: inline-block; margin: 16px 0 2px; cursor: pointer; }
+.settings .rotate { display: inline-block; margin: 16px 0 2px; cursor: pointer; }

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { UPDATE_VIEW } from '../../shared/sessions'
 
 type State =
   | { step: 'checking' | 'open' }
@@ -7,7 +8,11 @@ type State =
   | { step: 'installing'; version: string; percent: number | null }
   | { step: 'failed'; version: string; detail: string }
 
-/** Offers a newer release before showing its children. They start only then, so no terminal can be open while it installs. */
+const InstallContext = createContext<((version: string) => void) | null>(null)
+/** Installs a version that was just found. Takes the place of the whole page, as at the start. */
+export const useInstall = () => useContext(InstallContext)!
+
+/** Offers a newer release before showing its children. They start only then, and go while it installs, so no terminal can be open while it installs. */
 export function Update({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ step: 'checking' })
   useEffect(() => {
@@ -17,6 +22,8 @@ export function Update({ children }: { children: ReactNode }) {
   }, [])
   const open = () => setState({ step: 'open' })
   const install = async (version: string) => {
+    // The board says what it shows once it is back.
+    window.agentManager.setViewing(UPDATE_VIEW)
     setState({ step: 'installing', version, percent: null })
     const result = await window.agentManager.installUpdate()
     // Otherwise the app is closing.
@@ -25,7 +32,7 @@ export function Update({ children }: { children: ReactNode }) {
 
   switch (state.step) {
     case 'open':
-      return children
+      return <InstallContext value={(version) => void install(version)}>{children}</InstallContext>
     case 'checking':
       return <Screen title="Checking for updates…" />
     case 'offered':
