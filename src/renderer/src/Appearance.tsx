@@ -3,6 +3,7 @@ import { ANIMATION_IDS, ANIMATIONS, PALETTE_IDS, PALETTES, type Appearance, type
 import type { AppearanceResult } from '../../shared/sessions'
 import { Art } from './Art'
 import { Modal } from './Modal'
+import { NotificationArea, useNotify } from './Notifications'
 
 /** How often to ask whether a new day has brought another animation. */
 const ASK_DELAY = 60_000
@@ -53,50 +54,54 @@ export function AppearanceButton({ onClick }: { onClick: () => void }) {
 /** Chooses the colours and the animation. Each choice applies at once. */
 export function AppearanceDialog({ onClose }: { onClose: () => void }) {
   const { appearance, change } = useAppearance()
-  const [problem, setProblem] = useState<string>()
+  const notify = useNotify()
   const choose = async (choice: Partial<Appearance>) => {
     const result = await change(choice)
-    setProblem(result.ok ? undefined : `Could not save this. ${result.detail}`)
+    if (result.ok) notify.dismiss('appearance')
+    else notify.show({ id: 'appearance', tone: 'problem', text: `Could not save the appearance. ${result.detail}` })
   }
   return (
     <Modal className="appearance" label="Appearance" onClose={onClose}>
-      <header>
-        <h2>Appearance</h2>
-        <button onClick={onClose}>Close</button>
-      </header>
-      <p className="problem" role="alert">{problem}</p>
-      <fieldset>
-        <legend>Colours</legend>
-        <div className="options">
-          {PALETTE_IDS.map((id) => (
-            <label key={id}>
-              <span className="sample palette" style={Object.fromEntries(variables(id)) as CSSProperties}><i /><i /><i /></span>
-              <input type="radio" name="palette" checked={appearance.palette === id} onChange={() => void choose({ palette: id })} />
-              {PALETTES[id].name}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Session cards</legend>
-        <p>They move while a session is working, and stand still otherwise.</p>
-        <div className="options">
-          {ANIMATION_IDS.map((id) => (
-            <label key={id}>
-              <span className="sample"><Art animation={id} moving /></span>
-              <input type="radio" name="animation" checked={appearance.animation === id} onChange={() => void choose({ animation: id })} />
-              {ANIMATIONS[id]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <label className="rotate">
-        <input type="checkbox" checked={appearance.rotate} onChange={(event) => void choose({ rotate: event.target.checked })} />
-        A random animation each day
-      </label>
-      <p>{appearance.rotate
-        ? 'The one chosen above stays for today. Tomorrow brings another, and each comes once before one comes again.'
-        : 'The one chosen above stays until you change it.'}</p>
+      <NotificationArea corner />
+      {/* Scrolls instead of the dialog, whose scrollbar would take clicks meant for a notification on it. */}
+      <div>
+        <header>
+          <h2>Appearance</h2>
+          <button onClick={onClose}>Close</button>
+        </header>
+        <fieldset>
+          <legend>Colours</legend>
+          <div className="options">
+            {PALETTE_IDS.map((id) => (
+              <label key={id}>
+                <span className="sample palette" style={Object.fromEntries(variables(id)) as CSSProperties}><i /><i /><i /></span>
+                <input type="radio" name="palette" checked={appearance.palette === id} onChange={() => void choose({ palette: id })} />
+                {PALETTES[id].name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Session cards</legend>
+          <p>They move while a session is working, and stand still otherwise.</p>
+          <div className="options">
+            {ANIMATION_IDS.map((id) => (
+              <label key={id}>
+                <span className="sample"><Art animation={id} moving /></span>
+                <input type="radio" name="animation" checked={appearance.animation === id} onChange={() => void choose({ animation: id })} />
+                {ANIMATIONS[id]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="rotate">
+          <input type="checkbox" checked={appearance.rotate} onChange={(event) => void choose({ rotate: event.target.checked })} />
+          A random animation each day
+        </label>
+        <p>{appearance.rotate
+          ? 'The one chosen above stays for today. Tomorrow brings another, and each comes once before one comes again.'
+          : 'The one chosen above stays until you change it.'}</p>
+      </div>
     </Modal>
   )
 }

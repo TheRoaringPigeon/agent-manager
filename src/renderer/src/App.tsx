@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { groupByFolder } from '../../shared/workspaces'
 import type { Session, Snapshot } from '../../shared/sessions'
 import { AlertSwitch } from './AlertSwitch'
 import { AppearanceButton, AppearanceDialog } from './Appearance'
 import { Archived } from './Archived'
 import { Board, plural } from './Board'
-import { NewSession, type FailedStart } from './NewSession'
+import { NewSession } from './NewSession'
+import { NotificationArea, useNotify } from './Notifications'
 import { SessionView } from './SessionView'
 import { terminalId, viewKey } from '../../shared/viewKey'
 
@@ -52,8 +53,8 @@ export function App() {
 
 const OPEN = 'open-session'
 
-/** Compares as the board does, because the folder dialog and Claude may write one path differently. */
-const isSameFolder = (a: string, b: string) => groupByFolder([a, b].map((cwd) => ({ cwd }) as Session)).length === 1
+/** The notification that a session was archived. It goes when the user does something else. */
+const ARCHIVED = 'archived'
 
 function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boolean }) {
   // Remembered, so that reloading the page opens the same terminal again.
@@ -61,11 +62,8 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
   const [choosing, setChoosing] = useState(false)
   const [styling, setStyling] = useState(false)
   const [tab, setTab] = useState<'board' | 'archived'>('board')
-  /** The session just archived, until the user does something else, and why Undo failed. */
-  const [notice, setNotice] = useState<{ key: string; problem?: string } | null>(null)
-  /** Separate from the notice, because it must stay until the user has seen it or a start in that folder works. */
-  const [failedStart, setFailedStart] = useState<FailedStart | null>(null)
-  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setStyling(false); setNotice(null); setOpenKey(key) }, [])
+  const notify = useNotify()
+  const open = useCallback((key: string) => { sessionStorage.setItem(OPEN, key); setChoosing(false); setStyling(false); notify.dismiss(ARCHIVED); setOpenKey(key) }, [notify])
   const close = useCallback(() => { sessionStorage.removeItem(OPEN); setOpenKey(null) }, [])
   // Null means that the user can see the board. "covered" is no session's key.
   const viewing = openKey ?? (choosing || styling || tab !== 'board' ? 'covered' : null)
@@ -80,31 +78,35 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
   const movedKey = moved && viewKey(moved)
   // Before the screen is drawn, or it would say for a moment that the session is gone.
   useLayoutEffect(() => { if (movedKey) open(movedKey) }, [movedKey, open])
-  const newButton = <button className="primary" onClick={() => { setNotice(null); setChoosing(true) }}>New session</button>
-
-  // Always present, because screen readers announce changes inside it.
-  const startStatus = (
-    <div role="status">{failedStart && <StartProblem {...failedStart} onDismiss={() => setFailedStart(null)} />}</div>
-  )
+  const newButton = <button className="primary" onClick={() => { notify.dismiss(ARCHIVED); setChoosing(true) }}>New session</button>
 
   const onBoard = sessions.filter((s) => !s.archived)
   const archived = sessions.filter((s) => s.archived)
-  const undoable = archived.find((s) => viewKey(s) === notice?.key)
-  const show = (next: typeof tab) => { if (next !== tab) setNotice(null); setTab(next) }
-  const onArchived = (key: string) => {
-    setNotice({ key })
+  const show = (next: typeof tab) => { if (next !== tab) notify.dismiss(ARCHIVED); setTab(next) }
+  const onArchived = (key: string, name: string) => {
+    // The card that had focus is gone. Taking focus puts Undo next in line without a held key being able to press it.
+    notify.show({
+      id: ARCHIVED, tone: 'good', takesFocus: true, text: <>Archived <strong>{name}</strong></>,
+      action: { label: 'Undo', run: () => void undo(key, name) }
+    })
     // Another session may have been opened meanwhile.
     if (sessionStorage.getItem(OPEN) === key) close()
   }
-  const onWorked = (cwd: string) => setFailedStart((now) => (now && isSameFolder(now.cwd, cwd) ? null : now))
-  const undo = async (key: string) => {
+  const undo = async (key: string, name: string) => {
+    // First, because another session may be archived while this waits.
+    notify.dismiss(ARCHIVED)
     const result = await window.agentManager.restoreSession(key)
-    setNotice((now) => (now?.key !== key ? now : result.ok ? null : { key, problem: result.detail }))
+    // It is back on the board, which the user can see.
+    if (result.ok) notify.dismiss(`session:${key}`)
+    else notify.show({
+      id: `session:${key}`, tone: 'problem', text: <>Could not restore <strong>{name}</strong>. {result.detail}</>,
+      action: { label: 'Try again', run: () => void undo(key, name) }
+    })
   }
 
   return (
     <>
-      {sessions.length === 0 ? <Message title="No Claude sessions yet" action={<>{newButton}{startStatus}</>} /> : (
+      {sessions.length === 0 ? <Message title="No Claude sessions yet" action={<>{newButton}<NotificationArea corner /></>} /> : (
         <main className="board">
           <header>
             <h1>Agents</h1>
@@ -116,56 +118,18 @@ function Sessions({ sessions, outOfDate }: { sessions: Session[]; outOfDate: boo
             </nav>
             {tab === 'board' && <span>{plural(onBoard.length, 'session')} · {plural(groupByFolder(onBoard).length, 'folder')}</span>}
             <AlertSwitch />
-            <AppearanceButton onClick={() => { setNotice(null); setStyling(true) }} />
+            <AppearanceButton onClick={() => { notify.dismiss(ARCHIVED); setStyling(true) }} />
             {newButton}
           </header>
-          {startStatus}
-          {/* Always present, for the same reason. */}
-          <div role="status">
-            {undoable && notice && (
-              <Notice key={notice.key} name={undoable.name} problem={notice.problem}
-                onUndo={() => void undo(notice.key)} onDismiss={() => setNotice(null)} />
-            )}
-          </div>
+          <NotificationArea />
           {tab === 'board' ? <Board sessions={onBoard} onOpen={open} /> : <Archived sessions={archived} />}
         </main>
       )}
-      {choosing && <NewSession sessions={sessions} onStarted={open} onWorked={onWorked} onFailedLater={setFailedStart}
-        onClose={() => setChoosing(false)} />}
+      {choosing && <NewSession sessions={sessions} onStarted={open} onClose={() => setChoosing(false)} />}
       {styling && <AppearanceDialog onClose={() => setStyling(false)} />}
       {openKey && <SessionView key={openKey} id={terminalId(openKey)} session={session} outOfDate={outOfDate}
-        onArchived={() => onArchived(openKey)} onClose={close} />}
+        onArchived={(name) => onArchived(openKey, name)} onClose={close} />}
     </>
-  )
-}
-
-function Notice({ name, problem, onUndo, onDismiss }: { name: string; problem?: string; onUndo: () => void; onDismiss: () => void }) {
-  // The card that had focus is gone. This puts Undo next in line without a held key being able to press it.
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => ref.current!.focus(), [])
-  return (
-    <div className="notice" ref={ref} tabIndex={-1}>
-      <span>Archived <strong>{name}</strong></span>
-      {problem && <span className="problem">Could not restore it. {problem}</span>}
-      <button onClick={onUndo}>Undo</button>
-      <button onClick={onDismiss}>Dismiss</button>
-    </div>
-  )
-}
-
-/** Unlike Notice it does not take focus, because the user may be typing in a terminal when it appears. */
-function StartProblem({ cwd, detail, untrusted, onDismiss }: FailedStart & { onDismiss: () => void }) {
-  return (
-    <div className="notice">
-      {/* The inner element wraps, because a notice cuts its first child off after one line. */}
-      <div>
-        <div className="problem">
-          No session was started in <strong>{cwd}</strong>.{' '}
-          {untrusted ? 'Claude does not trust this folder yet. To review it, choose the folder again in New session.' : detail}
-        </div>
-      </div>
-      <button onClick={onDismiss}>Dismiss</button>
-    </div>
   )
 }
 

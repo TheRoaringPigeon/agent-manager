@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { Ide } from '../../shared/sessions'
+import { folderKey } from '../../shared/workspaces'
+import { useNotify } from './Notifications'
 
 const CHOICE = 'ide'
 
 /** Opens a session's folder in an IDE. Shows nothing if none is installed. */
-export function OpenInIde({ cwd, onProblem }: { cwd: string; onProblem: (problem: string | undefined) => void }) {
+export function OpenInIde({ cwd }: { cwd: string }) {
+  const notify = useNotify()
   const [ides, setIdes] = useState<Ide[]>([])
   const [choice, setChoice] = useState(() => localStorage.getItem(CHOICE))
   useEffect(() => { void window.agentManager.listIdes().then(setIdes) }, [])
@@ -15,7 +18,11 @@ export function OpenInIde({ cwd, onProblem }: { cwd: string; onProblem: (problem
 
   const open = async () => {
     const result = await window.agentManager.openInIde(ide.id, cwd)
-    onProblem(result.ok ? undefined : `Could not open ${ide.name}. ${result.detail}`)
+    const id = `ide:${folderKey(cwd)}`
+    // It can take seconds to appear.
+    if (result.ok) notify.show({ id, tone: 'good', text: `Opening in ${ide.name}…` })
+    // Names the folder, because the user may have moved on.
+    else notify.show({ id, tone: 'problem', text: <>Could not open <strong>{cwd}</strong> in {ide.name}. {result.detail}</> })
   }
   return (
     <span className="ide">

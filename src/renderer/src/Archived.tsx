@@ -3,6 +3,7 @@ import type { Session } from '../../shared/sessions'
 import { timeAgo } from '../../shared/time'
 import { useNow } from './Board'
 import { labelFor } from '../../shared/labels'
+import { useNotify } from './Notifications'
 
 /** Windows counts clicks up to half a second apart as a double click. */
 const RESTORE_DELAY = 600
@@ -11,7 +12,7 @@ const RESTORE_DELAY = 600
 export function Archived({ sessions }: { sessions: Session[] }) {
   const now = useNow()
   const [search, setSearch] = useState('')
-  const [problem, setProblem] = useState<string>()
+  const notify = useNotify()
   // The next row moves up at once, so the second click of a double click would restore that one too.
   const [waiting, setWaiting] = useState(false)
   const wanted = search.trim().toLowerCase()
@@ -28,7 +29,12 @@ export function Archived({ sessions }: { sessions: Session[] }) {
   const restore = async (session: Session) => {
     setWaiting(true)
     const result = session.id === null ? { ok: false as const, detail: 'It belongs to another terminal.' } : await window.agentManager.restoreSession(session.id)
-    setProblem(result.ok ? undefined : `Could not restore "${session.name}". ${result.detail}`)
+    const id = `session:${session.id}`
+    if (result.ok) {
+      notify.dismiss(id)
+      // The board, where it is now, cannot be seen from here. One id for all, because a second card would cover Restore.
+      notify.show({ id: 'restored', tone: 'good', text: <>Restored <strong>{session.name}</strong></> })
+    } else notify.show({ id, tone: 'problem', text: <>Could not restore <strong>{session.name}</strong>. {result.detail}</> })
   }
 
   return (
@@ -37,7 +43,6 @@ export function Archived({ sessions }: { sessions: Session[] }) {
         <input type="search" aria-label="Search archived sessions" placeholder="Search by name or folder"
           value={search} onChange={(event) => setSearch(event.target.value)} />
       )}
-      {problem && <p className="problem" role="alert">{problem}</p>}
       {found.length === 0 && <p>{sessions.length === 0 ? 'Nothing archived. Stop a session to archive it.' : 'No archived session matches.'}</p>}
       <ul>
         {found.map((session) => (

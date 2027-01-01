@@ -36,7 +36,8 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Grouping by folder | `src/shared/workspaces.ts` |
 | Words for what a session is doing, and model names | `src/shared/labels.ts` |
 | Naming an open session | `src/shared/viewKey.ts` |
-| What the user sees | `src/renderer/src/` (`App.tsx` for messages, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`, `Appearance.tsx` for choosing colours and animations) |
+| Telling the user that something worked or failed | `src/renderer/src/Notifications.tsx`: call `useNotify()`, and give each new dialog a `NotificationArea` |
+| What the user sees | `src/renderer/src/` (`App.tsx` for the whole page and ongoing problems, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`, `Appearance.tsx` for choosing colours and animations) |
 | Content Security Policy | `electron.vite.config.ts` |
 | The installer and what goes in it | `electron-builder.yml`, what uninstalling also removes in `build/installer.nsh`, icon in `build/` (draw it in `icon.svg`, then run `make-icon.mjs`) |
 | Building a release on GitHub | `.github/workflows/release.yml` |

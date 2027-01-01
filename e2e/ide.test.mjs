@@ -11,12 +11,13 @@ await checkWindow(async ({ app, page, shot }) => {
   await view.getByRole('button', { name: 'Open in VS Code' }).click()
   await view.getByRole('combobox').selectOption('Cursor')
   await view.getByRole('button', { name: 'Open in Cursor' }).click()
-  await view.getByRole('alert').getByText('Could not open Cursor. This folder no longer exists: C:\\dev\\recipe-box').waitFor()
+  await view.getByRole('alert').getByText('Could not open C:\\dev\\recipe-box in Cursor. This folder no longer exists: C:\\dev\\recipe-box').waitFor()
 
   // One that works clears the message.
   await view.getByRole('combobox').selectOption('VS Code')
   await view.getByRole('button', { name: 'Open in VS Code' }).click()
-  await view.getByRole('alert').waitFor({ state: 'detached' })
+  await view.getByRole('status').getByText('Opening in VS Code…').waitFor()
+  assert.equal(await view.getByText('Could not open C:\\dev\\recipe-box in Cursor.').count(), 0)
 
   await view.getByRole('combobox').selectOption('Cursor')
   await page.reload()
@@ -51,7 +52,7 @@ await checkWindow(async ({ app, page, shot }) => {
     }))
   })
   const stop = view.getByRole('button', { name: 'Stop session' })
-  const stopProblem = view.getByRole('alert').getByText('Could not stop the session. Test reason')
+  const stopProblem = view.getByRole('alert').getByText('Could not stop Choose a database. Test reason')
   /** Presses Stop by key, and waits until the app has been asked and the button has lost focus. */
   const pressStop = async () => {
     await app.evaluate(() => { globalThis.failStop = undefined })
@@ -83,13 +84,20 @@ await checkWindow(async ({ app, page, shot }) => {
 
   // Opening an IDE leaves the session's own problem alone, whether it works or not.
   await view.getByRole('button', { name: 'Open in Cursor' }).click()
-  const ideProblem = view.getByRole('alert').getByText('Could not open Cursor.')
+  const ideProblem = view.getByRole('alert').getByText('Could not open C:\\dev\\recipe-box in Cursor.')
   await ideProblem.waitFor()
   assert.ok(await stopProblem.isVisible(), 'a failed IDE start keeps the session problem')
   await view.getByRole('combobox').selectOption('VS Code')
   await view.getByRole('button', { name: 'Open in VS Code' }).click()
   await ideProblem.waitFor({ state: 'detached' })
   assert.ok(await stopProblem.isVisible(), 'a successful IDE start keeps the session problem')
+
+  // It goes once the session's terminal ends, because then it is no longer true.
+  await view.locator('.xterm-helper-textarea').focus()
+  await page.keyboard.type('exit')
+  await page.keyboard.press('Enter')
+  await view.getByRole('button', { name: 'Reconnect' }).waitFor()
+  await stopProblem.waitFor({ state: 'detached' })
 
   // A long folder leaves room for a short branch, still in the smallest window. Only the list sent here reaches the page.
   const cwd = 'C:\\Users\\someone\\Documents\\code\\recipe-box\\.claude\\worktrees\\choose-a-database-for-recipes'

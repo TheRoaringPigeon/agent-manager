@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-31: Events are notifications, ongoing problems stay in place
+Something that just happened, good or bad, shows as a small card that floats at the top right, below the header. It moves nothing, so a terminal keeps its size. It starts at the top, so that it mostly covers older terminal output. A prompt near the top, or one behind many long problems, can still be covered until they are dismissed. Something that is still the case stays where it matters: the board's warning that sessions cannot be read, why an open terminal is missing, or that a folder is not trusted yet.
+
+A problem stays until the user dismisses it or the same thing works, also when its screen closes. So its text names the session or folder. Good news goes after 5 seconds, or 10 with a button such as Undo, and waits while the user points at it. It appears only for what the user cannot see otherwise: a session restored from the Archived tab, but not a changed colour.
+
+Dialogs are native and make everything outside them unclickable, so each has its own area for notifications and only the one on top shows them.
+
 ## 2026-12-31: A new animation each day
 Every session card shows the same animation. It moves only while that session works, and otherwise stands still and fainter, so movement always means work. A random one comes each day, on the user's own clock, and each comes once before one comes again. One the user chooses stays for the rest of that day. The daily change can be turned off, and then the choice stays for good. Colours never change by themselves.
 
@@ -78,7 +85,7 @@ The app keeps its own list of archived sessions, in `archive.json` in its data f
 How it behaves, as the user decided:
 - A session must be stopped first, in a separate step. Once it is, Archive takes the place of the Stop button. The app also asks Claude again, and refuses to archive a session that is still running.
 - When Stop turns into Archive while the session is open, Archive stays disabled for one second, so that a double click cannot do both. The same goes for Stop when it takes the place of Archive, because the session was resumed, here or somewhere else: a click meant for Archive would otherwise interrupt its work without asking. Focus does not move from one to the other.
-- There is no confirmation. After archiving, the board shows "Archived" with Undo. It stays until it is dismissed or the user does something else, and never expires by itself.
+- There is no confirmation. After archiving, the board shows "Archived" with Undo. It stays for about 10 seconds, or until it is dismissed or the user does something else. See "Events are notifications, ongoing problems stay in place".
 - An archived session that starts running again, such as from a terminal, returns to the board by itself, so nothing runs unseen. So does one that ran and stopped again between two reads or while the app was closed. Claude's list does not show that, so `archive.json` keeps when each session was archived, and the app compares that with the session's transcript at every read. The first 10 seconds after archiving do not count, because Claude may still be writing its last lines.
 
 Claude deletes old conversations, after 30 days unless `cleanupPeriodDays` says otherwise. It still lists the session, so an archived one stays archived, and Restore works. Resuming it opens an empty conversation and can run its first prompt again, so the app then warns and calls the button "Start again". It is not disabled, because a session that never got a message looks the same.
