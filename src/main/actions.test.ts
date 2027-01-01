@@ -25,6 +25,8 @@ const backend = {
   readSubagentOutput: vi.fn(async () => null)
 }
 const ides = { list: () => [{ id: 'vscode', name: 'VS Code' }], open: vi.fn(async () => ({ ok: true as const })) }
+const findRepository = vi.fn(async () => ({ site: 'GitHub', url: 'https://github.com/me/app', showsBranch: false }))
+const openPage = vi.fn(async () => {})
 const terminal = { open: vi.fn(() => ({ ok: true as const })), end: vi.fn(), write: vi.fn(), resize: vi.fn(), close: vi.fn() }
 const refresh = vi.fn()
 const archive = { set: vi.fn() }
@@ -44,7 +46,7 @@ beforeEach(() => {
   watcher.sessions = [listed]
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, archive, ides, settings, terminal, updates, watcher, onViewing, onPalette, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, archive, ides, findRepository, openPage, settings, terminal, updates, watcher, onViewing, onPalette, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
@@ -128,6 +130,20 @@ describe('actions', () => {
     call(CHANNELS.terminalResize, '0000000a', bad)
     expect(terminal.open).not.toHaveBeenCalled()
     expect(terminal.resize).not.toHaveBeenCalled()
+  })
+
+  it('opens the repository of listed sessions only, and never an address from the page', async () => {
+    for (const bad of ['other', listed.cwd, 'https://example.com', null]) {
+      expect(await call(CHANNELS.repositoryFind, bad)).toBeNull()
+      expect(await call(CHANNELS.repositoryOpen, bad)).toMatchObject({ ok: false })
+    }
+    expect(openPage).not.toHaveBeenCalled()
+    expect(await call(CHANNELS.repositoryFind, listed.sessionId)).toBe('GitHub')
+    expect(await call(CHANNELS.repositoryOpen, listed.sessionId)).toEqual({ ok: true, showsBranch: false })
+    expect(findRepository).toHaveBeenCalledWith(listed.cwd, listed.branch)
+    expect(openPage).toHaveBeenCalledExactlyOnceWith('https://github.com/me/app')
+    openPage.mockRejectedValueOnce(new Error('no browser'))
+    expect(await call(CHANNELS.repositoryOpen, listed.sessionId)).toEqual({ ok: false, detail: 'no browser' })
   })
 
   it('opens only listed folders, in installed IDEs', async () => {

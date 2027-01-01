@@ -43,7 +43,7 @@ If this phase fails, revisit the stack before building more.
 
 ## 7. Next
 Each item needs its details settled with the user before it is built.
-- [ ] Open in repository: open a session's project on the site that hosts it, such as GitHub or GitLab, the way "Open in IDE" opens its folder
+- [x] Open in repository: a button in an open session opens its branch on GitHub, GitLab or Bitbucket. See "A repository button opens the session's branch" in `docs/DECISIONS.md`
 - [ ] Settings: a gear icon replaces the palette icon and opens a settings dialog. Colour palettes and animations become one section of it. What else goes in is still to be decided
 - [x] Notification system: one consistent way to tell the user what happened inside the app, good or bad. See "Events are notifications, ongoing problems stay in place" in `docs/DECISIONS.md`
 

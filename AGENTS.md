@@ -20,6 +20,7 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Handling and checking requests from the page | `src/main/actions.ts` |
 | Opening the window where it was closed | `src/main/windowPlace.ts` |
 | Finding IDEs and opening folders in them | `src/main/ides.ts` |
+| Finding a folder's repository page on GitHub, GitLab or Bitbucket | `src/main/repositories.ts` |
 | Remembering which sessions are archived | `src/main/archive.ts` |
 | Which finished sessions get the New badge | `src/main/results.ts` |
 | When a session causes a notification, and when that is closed | `src/main/alerts.ts`, showing it in `src/main/index.ts` |
@@ -37,12 +38,12 @@ Session data flows one way: `claude.ts` runs the CLI, `parse.ts` turns its outpu
 | Words for what a session is doing, and model names | `src/shared/labels.ts` |
 | Naming an open session | `src/shared/viewKey.ts` |
 | Telling the user that something worked or failed | `src/renderer/src/Notifications.tsx`: call `useNotify()`, and give each new dialog a `NotificationArea` |
-| What the user sees | `src/renderer/src/` (`App.tsx` for the whole page and ongoing problems, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `AlertSwitch.tsx`, `Appearance.tsx` for choosing colours and animations) |
+| What the user sees | `src/renderer/src/` (`App.tsx` for the whole page and ongoing problems, `Board.tsx` for the board, `Archived.tsx` for the Archived tab, `SessionView.tsx` for an open session, `TerminalPane.tsx` for keys and display, `Subagents.tsx`, `NewSession.tsx`, `OpenInIde.tsx`, `OpenInRepository.tsx`, `AlertSwitch.tsx`, `Appearance.tsx` for choosing colours and animations) |
 | Content Security Policy | `electron.vite.config.ts` |
 | The installer and what goes in it | `electron-builder.yml`, what uninstalling also removes in `build/installer.nsh`, icon in `build/` (draw it in `icon.svg`, then run `make-icon.mjs`) |
 | Building a release on GitHub, and its notes | `.github/workflows/release.yml`, notes in `docs/releases/<version>.md` |
 | Type checking | `tsconfig.node.json` (main, preload), `tsconfig.web.json` (page, shared), shared options in `tsconfig.json` |
-| Invented sessions, and stand-in terminal, IDEs and update (`npm run demo -- --update`), for the demo and window tests | `src/main/demo.ts` |
+| Invented sessions, and stand-in terminal, IDEs, repositories and update (`npm run demo -- --update`), for the demo and window tests | `src/main/demo.ts` |
 
 Unit tests sit beside the code as `*.test.ts`. Window tests are `e2e/*.test.mjs` and depend on the sessions in `demo.ts`. Tests with the real Claude CLI and a stand-in API are `e2e-cli/*.test.mjs`, run with `npm run test:cli`. Read the safety rules in `docs/REAL_CLI_TESTS.md` before changing them. Tests open the app with `--built-in-screen`, so that their windows stay on the laptop's own screen and not on the user's main monitor. Without such a screen they use the main one. To save screenshots, set `SCREENSHOTS` to a folder.
 

@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2027-01-01: A repository button opens the session's branch, found in Git's own records
+"Open in GitHub" is beside the IDE button, in the strip of an open session. The user chose the session's branch over always the front page or its pull request, and only known sites: GitHub, GitLab and Bitbucket. For any other there is no button, because a web address guessed from a remote can be wrong. If `origin` is on another host, a remote on a known site is used only if it has the branch, because its front page could be another project's.
+
+Whether the branch is pushed comes from Git's records on this computer, so nothing is asked over the network and no account is needed. The cost is that a branch pushed or deleted elsewhere counts as such only after the next fetch, and that Git keeps no record of pushed branches in a clone made with only one branch. If it is not known there, the front page opens and the app says why. The branch's upstream is ignored, because for a new branch it is often the one it started from.
+
 ## 2026-12-31: Events are notifications, ongoing problems stay in place
 Something that just happened, good or bad, shows as a small card that floats at the top right, below the header. It moves nothing, so a terminal keeps its size. It starts at the top, so that it mostly covers older terminal output. A prompt near the top, or one behind many long problems, can still be covered until they are dismissed. Something that is still the case stays where it matters: the board's warning that sessions cannot be read, why an open terminal is missing, or that a folder is not trusted yet.
 

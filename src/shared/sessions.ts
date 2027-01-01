@@ -54,6 +54,9 @@ export type ArchiveResult =
   /** `running` if that is why it was refused. */
   | { ok: false; detail: string; running?: boolean }
 
+/** `showsBranch` is false if it is the repository's front page. */
+export type RepositoryResult = { ok: true; showsBranch: boolean } | { ok: false; detail: string }
+
 export interface Ide {
   id: string
   name: string
@@ -78,6 +81,8 @@ export const CHANNELS = {
   chooseFolder: 'folders:choose',
   ides: 'ides:list',
   ideOpen: 'ides:open',
+  repositoryFind: 'repository:find',
+  repositoryOpen: 'repository:open',
   subagentOutput: 'subagents:output',
   alertsGet: 'alerts:get',
   alertsSet: 'alerts:set',
@@ -124,6 +129,10 @@ export interface AgentManagerApi {
   listIdes(): Promise<Ide[]>
   /** Opens a folder in an IDE. The folder must be one on the board or from chooseFolder. */
   openInIde(ideId: string, cwd: string): Promise<Result>
+  /** The name of the site that hosts a session's repository, such as GitHub. Null if there is none on a known site. */
+  findRepository(sessionId: string): Promise<string | null>
+  /** Opens the session's branch on that site in the browser, or the front page if the branch is not there. */
+  openRepository(sessionId: string): Promise<RepositoryResult>
   /** Reads what a subagent has done. The output is null if its transcript still has the size given. */
   readSubagent(sessionId: string, subagentId: string, size: number): Promise<OutputResult>
   /** Whether the user wants a notification when a session needs them. */

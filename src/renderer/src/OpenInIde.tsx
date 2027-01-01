@@ -26,7 +26,7 @@ export function OpenInIde({ cwd }: { cwd: string }) {
   }
   return (
     <span className="ide">
-      <button onClick={() => void open()}>Open in {ide.name}</button>
+      <button onClick={() => void open()}><span className="open-words">Open in </span>{ide.name}</button>
       {ides.length > 1 && (
         // Only an arrow, because the button already names the choice.
         <span className="ide-choice">

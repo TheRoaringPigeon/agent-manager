@@ -5,6 +5,7 @@ import { labelFor, modelName } from '../../shared/labels'
 import { Modal, nothingHasFocus } from './Modal'
 import { NotificationArea, useNotify } from './Notifications'
 import { OpenInIde } from './OpenInIde'
+import { OpenInRepository } from './OpenInRepository'
 import { SubagentList, SubagentView } from './Subagents'
 import { TerminalPane } from './TerminalPane'
 
@@ -203,7 +204,11 @@ export function SessionView({ id, session, outOfDate, onArchived, onClose }: {
             {session.model && <Detail label="Model" value={modelName(session.model)} title={session.model} />}
             <Detail label="Folder" value={session.cwd} />
           </dl>
-          <OpenInIde cwd={session.cwd} />
+          <span className="open-in">
+            {/* First, because it is found a little later and would move the other. */}
+            <OpenInRepository session={session} />
+            <OpenInIde cwd={session.cwd} />
+          </span>
         </>}
       </div>
       <NotificationArea />

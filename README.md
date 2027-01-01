@@ -11,7 +11,7 @@ A Windows desktop app for watching and controlling all your Claude Code sessions
 - Shows the subagents working under each session, and what they have done.
 - Starts, stops, resumes and archives sessions.
 - Notifies you when a session needs you, and marks finished work you have not opened yet.
-- Opens a session's folder in your IDE.
+- Opens a session's folder in your IDE, and its branch on GitHub, GitLab or Bitbucket.
 
 Sessions keep running when you close the app.
 
