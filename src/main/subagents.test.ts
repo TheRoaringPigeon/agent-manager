@@ -125,6 +125,18 @@ describe('wasInterrupted', () => {
     expect(await wasInterrupted('s-1', projects)).toBe(false)
   })
 
+  it('stays true after a command that Claude does not answer', async () => {
+    write(user(block('[Request interrupted by user]')))
+    write(user('<local-command-caveat>The command below was run directly</local-command-caveat>', { isMeta: true }))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(user('<command-name>/model</command-name>\n            <command-args>sonnet</command-args>'))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(user('<local-command-stdout>Set model to `Sonnet 5.6`</local-command-stdout>'))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(user('Go on'))
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+  })
+
   it('takes only what the message starts with', async () => {
     write(user('What does "[Request interrupted by user]" mean?'))
     expect(await wasInterrupted('s-1', projects)).toBe(false)

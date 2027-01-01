@@ -33,6 +33,12 @@ await checkRealClaude(async ({ page, claude, inTerminal }) => {
   await column('done').getByText('Stopped').waitFor()
   assert.equal(await column('running').count(), 0)
   await view.getByRole('button', { name: 'Stop session' }).waitFor()
+
+  // Claude writes this command down like a message from the user, but does not work on it.
+  await say(page, view, '/model sonnet')
+  await view.getByText('Yes, switch to').first().waitFor()
+  await page.keyboard.press('Enter')
+  await view.getByText('Set model to').first().waitFor()
   await view.getByRole('button', { name: 'Close' }).click()
   await page.waitForTimeout(TWO_READS)
   assert.equal(await column('done').getByText('Stopped').count(), 1, 'it stays there')
