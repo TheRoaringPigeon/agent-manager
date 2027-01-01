@@ -144,6 +144,12 @@ const interruptions = new Map<string, { size: number; mtimeMs: number; interrupt
 /** What Claude writes as a message from the user when they press Escape. It can go on, as in "by user for tool use]". */
 const INTERRUPTED = '[Request interrupted by user'
 
+/**
+ * How the entries start that Claude writes as messages from the user for a command such as /model, which it runs without
+ * asking the model. One that does ask it makes the session busy, and a reply follows.
+ */
+const COMMAND = /^<(command-name|command-message|local-command-)/
+
 /** Whether the user interrupted a session and nothing was said since. False if that is not known. */
 export async function wasInterrupted(sessionId: string, projects = PROJECTS): Promise<boolean> {
   const found = await findTranscript(sessionId, projects)
@@ -157,7 +163,9 @@ export async function wasInterrupted(sessionId: string, projects = PROJECTS): Pr
       // Checked first, because parsing every line is slow.
       const item = line.includes('"user"') || line.includes('"assistant"') ? parseLine(line) : null
       if (!item || (item.type !== 'user' && item.type !== 'assistant') || item.isSidechain === true) return false
-      interrupted = item.type === 'user' && isObject(item.message) && saidText(item.message.content).startsWith(INTERRUPTED)
+      const said = item.type === 'user' && isObject(item.message) ? saidText(item.message.content) : ''
+      if (item.type === 'user' && (item.isMeta === true || COMMAND.test(said))) return false
+      interrupted = said.startsWith(INTERRUPTED)
       return true
     })
     interruptions.set(path, { size, mtimeMs, interrupted })

@@ -80,12 +80,18 @@ await checkWindow(async ({ app, page, shot }) => {
   })
 
   // Good news goes by itself, but not while the user points at it.
-  await openIn('VS Code')
-  await good.hover()
-  await shot('notification-good')
-  // Longer than it stays otherwise.
-  await page.waitForTimeout(6_500)
-  assert.equal(await good.count(), 1, 'it waits while pointed at')
+  await page.evaluate(() => document.documentElement.addEventListener('mouseleave', () => { globalThis.mouseLeft = true }))
+  for (let tries = 1; ; tries++) {
+    await openIn('VS Code')
+    await good.hover()
+    await page.evaluate(() => { globalThis.mouseLeft = false })
+    if (tries === 1) await shot('notification-good')
+    // Longer than it stays otherwise.
+    await page.waitForTimeout(6_500)
+    if (await good.count() === 1) break
+    // Windows can say at any time that the mouse has left the window. Then it was right to go.
+    assert.ok(tries < 3 && await page.evaluate(() => globalThis.mouseLeft), 'it waits while pointed at')
+  }
   await page.mouse.move(5, 5)
   await good.waitFor({ state: 'detached' })
 
