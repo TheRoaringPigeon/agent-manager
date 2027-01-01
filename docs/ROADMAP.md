@@ -45,7 +45,7 @@ If this phase fails, revisit the stack before building more.
 Each item needs its details settled with the user before it is built.
 - [ ] Open in repository: open a session's project on the site that hosts it, such as GitHub or GitLab, the way "Open in IDE" opens its folder
 - [ ] Settings: a gear icon replaces the palette icon and opens a settings dialog. Colour palettes and animations become one section of it. What else goes in is still to be decided
-- [ ] Notification system: one consistent way to tell the user what happened inside the app, good or bad, such as snackbars or banners. Today each part shows its own messages, and an error can be out of view, as in issue #83
+- [x] Notification system: one consistent way to tell the user what happened inside the app, good or bad. See "Events are notifications, ongoing problems stay in place" in `docs/DECISIONS.md`
 
 ## Stretch
 - [ ] Phone access, with its own security design
