@@ -8,24 +8,43 @@ await checkWindow(async ({ app, page, shot }) => {
   const archive = view.getByRole('button', { name: 'Archive', exact: true })
   const card = (name) => page.locator('.card', { hasText: name })
   const open = (name) => card(name).getByRole('button').click()
-  const notice = page.locator('.notice')
+  const notice = page.locator('.snackbar', { hasText: 'Archived' })
   const tab = (name) => page.getByRole('navigation').getByRole('button', { name }).click()
   const focused = () => page.evaluate(() => document.activeElement.textContent.slice(0, 40))
   const upload = 'Fix the broken image upload'
+  /** Keeps a button that takes another's place disabled until `endWait`, however slow this computer is. */
+  const holdWait = () => page.evaluate(() => {
+    const { setTimeout } = window
+    const held = []
+    window.setTimeout = (run, delay, ...args) => (delay === 1_000 ? held.push(run) && 0 : setTimeout(run, delay, ...args))
+    window.endWait = () => {
+      window.setTimeout = setTimeout
+      for (const run of held) run()
+      return held.length
+    }
+  })
+  const endWait = async () => assert.ok(await page.evaluate(() => window.endWait()) > 0, 'the button waits for one second')
 
-  // Ten quick clicks in one place only stop the session, although the button there has changed.
+  // Quick clicks in one place only stop the session, although the button there has changed.
   await open(upload)
   await view.getByText('Demo terminal for').waitFor()
   const place = await stop.boundingBox()
   const [x, y] = [place.x + 5, place.y + place.height / 2]
-  for (let i = 0; i < 10; i++) {
-    await page.mouse.click(x, y)
-    await page.waitForTimeout(50)
+  const clickOften = async () => {
+    for (let i = 0; i < 5; i++) {
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(50)
+    }
   }
+  await holdWait()
+  await clickOften()
+  await archive.waitFor()
+  await clickOften()
   assert.ok(await archive.isDisabled(), 'Archive waits')
   assert.deepEqual(await archive.boundingBox(), place, 'Archive takes exactly the place of Stop')
   await view.getByRole('button', { name: 'Resume' }).waitFor()
   await shot('archive-waiting')
+  await endWait()
   await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Archive' && !b.disabled))
   await shot('archive-ready')
 
@@ -33,9 +52,10 @@ await checkWindow(async ({ app, page, shot }) => {
   await archive.click()
   await view.waitFor({ state: 'detached' })
   await notice.getByText(upload).waitFor()
-  assert.equal(await card(upload).count(), 0)
-  assert.ok(await notice.evaluate((e) => e === document.activeElement), 'focus is beside Undo, not on it')
+  await card(upload).waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.activeElement.matches('.snackbar'), null, { timeout: 5_000 })
   await shot('archive-notice')
+  assert.ok(await notice.evaluate((e) => e.offsetWidth <= e.closest('.notifications > div').clientWidth), 'a long name leaves the buttons in view')
   await notice.getByRole('button', { name: 'Undo' }).click()
   await card(upload).getByText('Finished').waitFor()
   assert.equal(await notice.count(), 0)
@@ -72,6 +92,9 @@ await checkWindow(async ({ app, page, shot }) => {
   assert.equal(await items.count(), 1)
   await page.getByRole('button', { name: 'Restore Tidy up old notes' }).click()
   await page.getByText('Nothing archived.').waitFor()
+  // Only the newest says so, because a second one would cover the Restore buttons.
+  await page.locator('.snackbar', { hasText: 'Restored Tidy up old notes' }).waitFor()
+  assert.equal(await page.locator('.snackbar').count(), 1)
   await tab('Board')
   assert.equal(await page.locator('.card').count(), 8)
 
@@ -100,11 +123,13 @@ await checkWindow(async ({ app, page, shot }) => {
   await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Archive' && !b.disabled))
   // Long enough for the list to show that it ended.
   await page.waitForTimeout(700)
+  await holdWait()
   await page.evaluate(() => window.agentManager.openTerminal('00000003', { cols: 80, rows: 24 }))
   await stop.waitFor()
   assert.ok(await stop.isDisabled(), 'Stop waits, so that a click meant for Archive does not stop the session')
   await view.getByRole('button', { name: 'Reconnect' }).waitFor()
   await shot('resumed-elsewhere')
+  await endWait()
   await stop.click()
   await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Archive' && !b.disabled))
   await view.getByRole('button', { name: 'Close' }).click()
@@ -114,11 +139,20 @@ await checkWindow(async ({ app, page, shot }) => {
   assert.deepEqual(refusal, { ok: false, detail: 'It is still running, so stop it first.', running: true })
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('sessions:archive')
-    ipcMain.handle('sessions:archive', () => ({ ok: false, detail: 'Test reason' }))
+    const refuse = new Promise((resolve) => { globalThis.refuse = resolve })
+    ipcMain.handle('sessions:archive', async () => {
+      await refuse
+      return { ok: false, detail: 'Test reason', running: globalThis.running }
+    })
   })
+  // The button is disabled while it waits and so loses focus, but gets it back.
   await open('Tidy up old notes')
-  await archive.click()
-  await view.getByRole('alert').getByText('Could not archive the session. Test reason').waitFor()
+  await archive.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.querySelector('.stop').disabled && !document.activeElement.matches('button'))
+  await app.evaluate(() => globalThis.refuse())
+  await view.getByRole('alert').getByText('Could not archive Tidy up old notes. Test reason').waitFor()
+  await page.waitForFunction(() => document.activeElement.textContent === 'Archive')
   await view.getByRole('button', { name: 'Close' }).click()
 
   // Such a refusal does not make a stopped session look like a running one, although the list still says it runs.
@@ -131,8 +165,15 @@ await checkWindow(async ({ app, page, shot }) => {
   await view.getByText('Demo terminal for').waitFor()
   await stop.click()
   await archive.click()
-  await view.getByRole('alert').getByText('Could not archive the session. Test reason').waitFor()
+  await view.getByRole('alert').getByText('Could not archive Choose a database. Test reason').waitFor()
   assert.ok(await archive.isVisible(), 'Archive stays')
   assert.ok(await view.getByRole('button', { name: 'Resume' }).isVisible(), 'Resume stays')
   assert.equal(await stop.count(), 0)
+
+  // If it runs after all, Stop takes the place of Archive but not its focus.
+  await app.evaluate(() => { globalThis.running = true })
+  await archive.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => [...document.querySelectorAll('.stop')].some((b) => b.textContent === 'Stop session' && !b.disabled))
+  assert.equal(await focused(), 'Reconnect')
 })

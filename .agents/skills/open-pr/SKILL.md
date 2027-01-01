@@ -50,7 +50,7 @@ What is unfinished or left for later, with its issue number. Leave this section 
 - Open it as a draft if anything is unfinished.
 - Whenever you change the description of an open PR, also add a comment that says what changed in it and why, starting with `**Claude:**`. Pass it with `gh pr comment <number> --body-file`.
 
-Update `docs/CURRENT_TASK.md` with the PR and what comes next. Then give the user the link and anything they should know before merging.
+Update the task's notes in `docs/tasks/` with the PR and what comes next. Then give the user the link and anything they should know before merging.
 
 ## 4. Merge, only when the user says so
 
@@ -60,4 +60,4 @@ Permission covers the PRs the user named, and no others.
 2. Merge with a merge commit: `gh pr merge <number> --merge`. Do not delete the branch yet.
 3. If another PR uses this branch as its base, point that one at `development` first: `gh pr edit <number> --base development`. Deleting its base branch could close it.
 4. Update local `development`, then delete the merged branch on GitHub and locally (`git branch -d`, never `-D`). Never delete `development`, also after merging it into `main`: then only update local `main`.
-5. Update `docs/CURRENT_TASK.md`: what was merged, and what comes next.
+5. If that finishes the task, move what is still open to GitHub issues, or tell the user if it is private, and delete the task's notes in `docs/tasks/`. Otherwise update them.

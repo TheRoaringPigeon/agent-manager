@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, screen, shell, type Display } from 'electron'
+import { PALETTES, type PaletteId } from '../shared/appearance'
 import { labelFor } from '../shared/labels'
 import { CHANNELS, type Session } from '../shared/sessions'
 import { viewKey } from '../shared/viewKey'
@@ -17,6 +18,7 @@ import { Settings } from './settings'
 import { Terminal } from './terminal'
 import { githubUpdater, Updates } from './updates'
 import { SessionWatcher } from './watcher'
+import { keepPlace } from './windowPlace'
 
 // Read before the next line removes it.
 const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
@@ -133,14 +135,25 @@ async function chooseFolder(): Promise<string | null> {
   return filePaths[0] ?? null
 }
 
+/** The main monitor first. The tests use only the laptop's own screen, if there is one, to stay out of the user's way. */
+function usableDisplays(): Display[] {
+  const primary = screen.getPrimaryDisplay()
+  const all = [primary, ...screen.getAllDisplays().filter((d) => d.id !== primary.id)]
+  const builtIn = app.commandLine.hasSwitch('built-in-screen') ? all.filter((d) => d.internal) : []
+  return builtIn.length ? builtIn : all
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 1200,
     height: 760,
     minWidth: 720,
     minHeight: 420,
+    // `keepPlace` shows it, once it is where it was.
+    show: false,
     title: `agent-manager ${app.getVersion()}${variant ? ` (${variant})` : ''}`,
-    backgroundColor: '#1b212c',
+    // Also what the page shows until it knows the colours.
+    backgroundColor: PALETTES[settings.appearance.palette].colours.bg,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -166,6 +179,7 @@ function createWindow(): void {
     // Windows would keep them, but nothing would answer a click.
     notices.closeAll()
   })
+  keepPlace(win, demo ? null : join(app.getPath('userData'), 'window.json'), usableDisplays().map((d) => d.workArea))
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(page)
 }
@@ -195,8 +209,9 @@ if (!demo && !app.requestSingleInstanceLock()) {
     setViewing(key)
     updateSeen()
   }
+  const onPalette = (palette: PaletteId) => win?.setBackgroundColor(PALETTES[palette].colours.bg)
   const onResume = (id: string) => alerts.resumed(id)
-  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, updates, chooseFolder, onViewing, onResume })
+  addActions(ipcMain, { backend, archive, ides: demo ? demoIdes : installedIdes, settings, watcher, terminal, updates, chooseFolder, onViewing, onPalette, onResume })
   void app.whenReady().then(() => {
     if (!devUrl) Menu.setApplicationMenu(null)
     createWindow()

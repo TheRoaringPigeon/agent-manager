@@ -117,6 +117,8 @@ await checkWindow(async ({ app, page, shot }) => {
   await pick('C:\\Users\\demo')
   await chooser.getByRole('alert').getByText('The home directory is trusted one session at a time').waitFor()
   assert.equal(await review.count(), 0)
+  // The button was disabled during the start, and has focus again.
+  await page.waitForFunction(() => document.activeElement.textContent === 'Choose another folder…')
   await pick('C:\\dev\\new-folder')
   await shows('Demo terminal for 0000000b')
   await view.getByRole('button', { name: 'Close' }).click()

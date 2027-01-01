@@ -1,3 +1,4 @@
+import type { Appearance } from './appearance'
 import type { Subagent, SubagentOutput } from './subagents'
 
 /** What a session is doing. This never refers to board columns; see columns.ts. */
@@ -11,7 +12,7 @@ export interface Session {
   name: string
   cwd: string
   state: SessionState
-  /** False once its process has ended, whatever its state. The conversation is kept and can be resumed. */
+  /** False once its process has ended, whatever its state. It can then be resumed. */
   live: boolean
   /** True if the user took it off the board. Only this app knows, not Claude. */
   archived: boolean
@@ -25,6 +26,11 @@ export interface Session {
   branch: string | null
   /** The id of the model that last replied, such as `claude-opus-5-6`. Null if not known. */
   model: string | null
+  /**
+   * False if Claude has no transcript of it: it never got a message, or Claude deleted the conversation, by default after
+   * 30 days. Resuming it then can send the prompt it was started with again.
+   */
+  hasConversation: boolean
   /** Oldest first. */
   subagents: Subagent[]
 }
@@ -40,6 +46,8 @@ export type StartResult =
   | { ok: true; id: string }
   /** `untrusted` if Claude wants the user to trust the folder first. */
   | { ok: false; detail: string; untrusted?: boolean }
+
+export type AppearanceResult = { ok: true; appearance: Appearance } | { ok: false; detail: string }
 
 export type ArchiveResult =
   | { ok: true }
@@ -73,6 +81,8 @@ export const CHANNELS = {
   subagentOutput: 'subagents:output',
   alertsGet: 'alerts:get',
   alertsSet: 'alerts:set',
+  appearanceGet: 'appearance:get',
+  appearanceSet: 'appearance:set',
   viewing: 'view:changed',
   viewOpen: 'view:open',
   terminalOpen: 'terminal:open',
@@ -119,6 +129,10 @@ export interface AgentManagerApi {
   /** Whether the user wants a notification when a session needs them. */
   getAlerts(): Promise<boolean>
   setAlerts(on: boolean): Promise<Result>
+  /** How the app looks today. Ask again now and then, because a new day can bring another animation. */
+  getAppearance(): Promise<Appearance>
+  /** Changes only what is given, and answers with all of it. */
+  setAppearance(choice: Partial<Appearance>): Promise<AppearanceResult>
   /** Tells the app what the user can see, so that it does not alert about that: a view key, null for the board, or any other text. */
   setViewing(key: string | null): void
   /** Called with a view key when the user clicks a notification. */

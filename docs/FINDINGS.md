@@ -4,7 +4,7 @@ What we learned by trying things, mostly about how Claude Code behaves on Window
 
 ## What trying the updater found (electron-updater 6.8.11, Windows)
 
-The packaged app was pointed at a local server, first with a harmless program in place of the installer. Then a renamed copy of the app was installed and updated itself from 0.1.0 to 0.1.1 with a real installer. Not tried: a download from a GitHub release.
+The packaged app was pointed at a local server, first with a harmless program in place of the installer. Then a renamed copy of the app was installed and updated itself from 0.1.0 to 0.1.1 with a real installer. On 2026-12-31 the installed 0.1.0 also updated itself to 0.2.0, the first published release, from GitHub.
 
 - In the real update, the screen was empty for half a second before the installer's window and 1.5 seconds after it. That window showed for 12 seconds. The new version opened by itself, settings were kept, and a running `claude.exe` was not affected.
 
@@ -13,6 +13,21 @@ The packaged app was pointed at a local server, first with a harmless program in
 - If Windows refuses to start the installer, the updater tries again through `elevate.exe`. Without that file, the failure is reported.
 - From the code, not tried: a download through Electron that stops making progress has no time limit of its own. Ours is a minute.
 - A download with the wrong hash is refused, and its installer is not started. A server that never answers holds up the board for 5 seconds. Being offline, or a repo without a published release, does not hold it up noticeably.
+
+## What settling the open issues found (Claude Code 2.1.358, Windows)
+
+The real `claude.exe` in its own config folder, against a stand-in API.
+
+- A session that starts in a normal terminal is listed for 0.5 to 0.8 seconds with neither `id`, `state` nor `status`. The app leaves it out until it has one.
+- `state: working` with `status: idle` does not mean interrupted. A session is also listed that way for the whole time it waits for a wakeup it scheduled, which can be minutes, and for about 0.1 seconds as it starts.
+- What tells an interrupted session apart is its transcript. Its last `user` or `assistant` entry is then a `user` one whose text starts with `[Request interrupted by user`, in a list of blocks. Only bookkeeping lines follow, also after a stop and resume, until the next message. A command that Claude runs without asking the model, such as `/model`, adds `user` entries too: one with `isMeta`, then ones starting with `<command-name>` and `<local-command-stdout>`. The session is still listed as working and idle after it. A `!` command does ask the model. Pressing Escape at a permission prompt gives the same. Escape before Claude's first reply takes the message back instead, and the session is listed as before it.
+- With `cleanupPeriodDays` set to 1, Claude deleted older transcripts about 10 minutes after an interactive `claude` was opened and left open. The sessions stayed listed with the same ids. `claude attach` then opened an empty conversation, and **sent the first prompt again** if the session had been started with one. One started without a prompt sent nothing.
+- When the process of a waiting background session was ended, Claude started it again after 11 to 13 seconds and asked the model again. The session was `working` for as long as the model's new reply took, so a question that then comes back is a new one, and causes a new alert.
+
+## What a link test that failed at random found (xterm.js 6.0.0)
+
+- xterm.js looks for a link only when the mouse gets to another character. If the mouse leaves the terminal and comes back to the same character, the link there does not react.
+- It remembers for the whole line that there was no link, until the mouse has been on another line. So a link that is printed under a resting mouse may not react either.
 
 ## What typing right after a resume found (Claude Code 2.1.358, Windows)
 
@@ -55,7 +70,7 @@ The real `claude.exe` in its own config folder, against a stand-in API. The ques
 - In 17 finished turns, that entry was already there when the list first said `done`, and its id was the same 8 seconds later. Those were plain replies, turns that ran a command and turns with a subagent.
 - A failed turn also leaves an `assistant` entry, marked `isApiErrorMessage`, with a new id each time. In 1 of 8 failures the list said `failed` about 0.2 seconds before the entry was there.
 - The id stayed the same when a failed or interrupted session was stopped and resumed without a message, and when Claude's background service was stopped and the session attached to again.
-- A session interrupted with Escape while it ran a command stayed `state: working`, with `status: idle`, also after it was stopped and resumed. One try.
+- A session interrupted with Escape while it ran a command stayed `state: working`, with `status: idle`, also after it was stopped and resumed. See "What settling the open issues found".
 
 ## What the tech debt experiments found (Claude Code 2.1.358, Windows)
 
@@ -63,14 +78,14 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 
 - A new session had a `status` within half a second, in four tries.
 - When the process of a working session was ended from outside, it stayed `state: working` without a `status` for about 10 seconds. Then Claude started it again and it finished. What a shutdown of Windows does was not tried.
-- When the process of a waiting session was ended, Claude started it again after about 10 seconds. It was then listed as `working` for about 0.2 seconds before it was waiting again. A real API may make that longer.
+- When the process of a waiting session was ended, Claude started it again after about 10 seconds. It was then listed as `working` until the model had replied again, which was about 0.2 seconds here and is longer with a real API.
 - A failed session is `state: failed`, `status: idle`. Stopping it leaves `failed` and removes `status`.
 - A normal terminal session with a question has `status: waiting` and `waitingFor: input needed`, as background ones do, but no `state` or `id`. In its first moment it has no `status` either.
 - Resuming a running background session in a normal terminal as well did not list it twice.
 - A finished background session that was resumed in two normal terminals was listed three times with the same `sessionId`: the background one, still `state: done` with its `id`, and one `kind: interactive` entry for each terminal, with its own `pid` and `status` but no `id`. The background one said `done` all the time, also while a terminal was replying or waiting. A terminal's entry had no `status` for about 0.2 seconds after it appeared, and was gone within 3 seconds of closing the terminal.
 - The transcript's last `assistant` entry kept its id when the session was attached to, stopped and resumed without a message, and changed with a new reply. The file's time also changes when a session is stopped or resumed, so it does not tell whether there is a new reply.
 - The last write after `claude stop` came within 0.1 seconds.
-- A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Claude's own cleanup was not seen: making the transcript 60 days old and running `claude -p` did not remove it.
+- A stopped session whose transcript was deleted by hand stayed listed. Attaching to it began an empty conversation and **sent the prompt it was started with again**. Making the transcript 60 days old and running `claude -p` did not remove it, but Claude's own cleanup does the same, see "What settling the open issues found".
 
 ## What alerts found (Windows 11, Electron 45)
 
@@ -133,7 +148,9 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 ## What the IDE step found
 
 - electron-vite sets `NODE_ENV=production` for the app, which every program it starts would inherit. It also sets `ELECTRON_EXEC_PATH`, which makes another electron-vite project run this project's Electron. npm puts `node_modules/.bin` of this project and of every folder above it first on PATH, and describes the project in `npm_` variables. If the user chose no editor, it sets `EDITOR` to Notepad. `src/main/environment.ts` removes all of these at startup.
-- Only VS Code was tested for real. Cursor, Windsurf and VS Code Insiders are listed too, but were not installed here.
+- Only VS Code was tested for real. Cursor, Devin (Windsurf) and VS Code Insiders are listed too, but were not installed here.
+- Windsurf was renamed Devin Desktop on 2 June 2026, as an ordinary update, and its program on Windows is now `Devin.exe`. [Its maker says so](https://docs.devin.ai/desktop/devin-desktop-faq), but not in which folder it is. The app looks in `Devin` for new installs and in `Windsurf` for updated ones. Both are guesses.
+- The separate Devin command line program is also called `devin.exe`, in `%LOCALAPPDATA%\devin\cli\bin`. It is not the IDE, so the app must not look for that name alone.
 
 ## What trying archive commands found (Claude Code 2.1.358, Windows)
 
@@ -156,3 +173,12 @@ The real `claude.exe` in its own config folder, against a stand-in API that answ
 - `gitBranch` was `HEAD` in some transcripts. The app takes it as no branch.
 - Messages that Claude Code writes itself, such as errors, have `<synthetic>` as their model.
 - Two listed sessions had no transcript at all, so nothing is known about their branch or model.
+
+## What remembering the window's place found (Electron 45.8.2, Windows 11, 2026-12-31)
+
+Tried with a main monitor at 100% and a second one at 125%.
+
+- Electron's own `windowStatePersistence` does not work on the scaled monitor: the window opened a quarter larger at every start. It also forgot that a window was maximized if it was closed while minimized. So `src/main/windowPlace.ts` does it instead. Try Electron's again after an upgrade, because it is marked experimental.
+- `setBounds` gives a wrong size when it moves a window to a monitor with another scale. Calling it a second time corrects that.
+- On the scaled monitor, sizes come back 1 or 2 pixels larger than they were set. Saving them at every start makes the window grow.
+- `isMaximized()` is false while a maximized window is minimized, and no `unmaximize` event comes. `getNormalBounds()` stays right.

@@ -36,9 +36,16 @@ If this phase fails, revisit the stack before building more.
 - [x] Archive: once a session is stopped, a button takes it off the board, and an Archived tab lists it with search and Restore. See "Archive is a tab" in `docs/DECISIONS.md`
 - [x] Open a session's project folder in my IDE, with a choice of which IDE (VS Code first)
 - [x] Branch, model, open folder and the IDE button, in a strip under an open session's header. See "Session details are a strip" in `docs/DECISIONS.md`
-- [ ] Windows installer
-- [ ] Remember the window's size and position: closed on another monitor, it opens there again. If that monitor is gone, it opens where it can be seen
+- [x] Windows installer, releases on GitHub, and updates offered when the app starts
+- [x] Remember the window's size and position: closed on another monitor, it opens there again. If that monitor is gone, it opens where it can be seen
+- [ ] Colour palettes, and animations on the session cards that move while a session works. Another animation comes each day, unless the user chooses one. See "A new animation each day" in `docs/DECISIONS.md`
 - [x] CI: run every check on every PR, including tests against the real Claude CLI. It has its own plan in `docs/REAL_CLI_TESTS.md`
+
+## 7. Next
+Each item needs its details settled with the user before it is built.
+- [ ] Open in repository: open a session's project on the site that hosts it, such as GitHub or GitLab, the way "Open in IDE" opens its folder
+- [ ] Settings: a gear icon replaces the palette icon and opens a settings dialog. Colour palettes and animations become one section of it. What else goes in is still to be decided
+- [x] Notification system: one consistent way to tell the user what happened inside the app, good or bad. See "Events are notifications, ongoing problems stay in place" in `docs/DECISIONS.md`
 
 ## Stretch
 - [ ] Phone access, with its own security design

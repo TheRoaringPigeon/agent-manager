@@ -22,6 +22,7 @@ const session = (n: number, folder: string, name: string, rest: Partial<Session>
   startedAt: startedAt - n * 17 * 60_000,
   branch: 'main',
   model: 'claude-opus-5-6',
+  hasConversation: true,
   subagents: [],
   ...rest
 })

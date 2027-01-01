@@ -82,8 +82,14 @@ const transcripts = new Map<string, string>()
  */
 async function findTranscript(sessionId: string, projects: string): Promise<{ path: string; size: number; mtimeMs: number } | null> {
   const key = join(projects, sessionId)
-  const path = transcripts.get(key) ?? await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
-  const found = path ? await stat(path).catch(() => null) : null
+  const statOf = (path: string | null | undefined) => (path ? stat(path).catch(() => null) : null)
+  let path: string | null | undefined = transcripts.get(key)
+  let found = await statOf(path)
+  if (!found) {
+    // Not found yet, or moved.
+    path = await findInProjects(sessionId, projects, `${sessionId}.jsonl`)
+    found = await statOf(path)
+  }
   if (!path || !found) {
     transcripts.delete(key)
     return null
@@ -130,6 +136,49 @@ async function findLastReply(path: string, size: number): Promise<string | null>
     return id !== null
   })
   return id
+}
+
+/** Whether each session was interrupted, so that a transcript is read again only once it has changed. */
+const interruptions = new Map<string, { size: number; mtimeMs: number; interrupted: boolean }>()
+
+/** What Claude writes as a message from the user when they press Escape. It can go on, as in "by user for tool use]". */
+const INTERRUPTED = '[Request interrupted by user'
+
+/**
+ * How the entries start that Claude writes as messages from the user for a command such as /model, which it runs without
+ * asking the model. One that does ask it makes the session busy, and a reply follows.
+ */
+const COMMAND = /^<(command-name|command-message|local-command-)/
+
+/** Whether the user interrupted a session and nothing was said since. False if that is not known. */
+export async function wasInterrupted(sessionId: string, projects = PROJECTS): Promise<boolean> {
+  const found = await findTranscript(sessionId, projects)
+  if (!found) return false
+  const { path, size, mtimeMs } = found
+  const known = interruptions.get(path)
+  if (known?.size === size && known.mtimeMs === mtimeMs) return known.interrupted
+  try {
+    let interrupted = false
+    await readBackwards(path, size, size, (line) => {
+      // Checked first, because parsing every line is slow.
+      const item = line.includes('"user"') || line.includes('"assistant"') ? parseLine(line) : null
+      if (!item || (item.type !== 'user' && item.type !== 'assistant') || item.isSidechain === true) return false
+      const said = item.type === 'user' && isObject(item.message) ? saidText(item.message.content) : ''
+      if (item.type === 'user' && (item.isMeta === true || COMMAND.test(said))) return false
+      interrupted = said.startsWith(INTERRUPTED)
+      return true
+    })
+    interruptions.set(path, { size, mtimeMs, interrupted })
+    return interrupted
+  } catch {
+    return false
+  }
+}
+
+/** The first text in a message, which is a plain string or a list of blocks. */
+function saidText(content: unknown): string {
+  if (!Array.isArray(content)) return text(content) ?? ''
+  return text(content.find((block) => isObject(block) && block.type === 'text')?.text) ?? ''
 }
 
 /** Gives each line to `found`, last one first, until that returns true. Lines may be given again as it reads further back, up to `limit` bytes. */

@@ -77,18 +77,25 @@ await checkWindow(async ({ app, page, shot }) => {
   // A link can show one address and hold another, so the real one is shown first.
   await print('\x1b[2J\x1b[H\x1b]8;;https://example.com/real\x1b\\https://github.com/shown\x1b]8;;\x1b\\\r\n')
   const clickLink = async (answer) => {
-    const link = await placeOf('https://github.com/shown')
-    await page.mouse.move(...link)
-    await page.locator('.xterm-cursor-pointer').waitFor()
-    const [message] = await Promise.all([
-      page.waitForEvent('dialog').then(async (dialog) => {
-        const text = dialog.message()
-        await dialog[answer]()
-        return text
-      }),
-      page.mouse.click(...link)
-    ])
-    assert.match(message, /https:\/\/example\.com\/real$/)
+    const [x, y] = await placeOf('https://github.com/shown')
+    let message
+    const onDialog = async (dialog) => {
+      message = dialog.message()
+      await dialog[answer]()
+    }
+    page.once('dialog', onDialog)
+    // xterm.js looks for a link only when the mouse gets to another character, and remembers for a whole line that there
+    // was none. If the mouse seems to leave the window, as when another one opens, it forgets the link. So each try
+    // comes from another line. The question holds up the page, so a click that opened it returns once it is answered.
+    const deadline = Date.now() + 10_000
+    while (message === undefined && Date.now() < deadline) {
+      await page.mouse.move(x, y + 60)
+      await page.mouse.move(x, y)
+      const found = await page.locator('.xterm-cursor-pointer').waitFor({ timeout: 500 }).then(() => true, () => false)
+      if (found) await page.mouse.click(x, y)
+    }
+    page.off('dialog', onDialog)
+    assert.match(message ?? 'The click did not ask to open the link', /https:\/\/example\.com\/real$/)
   }
   await clickLink('dismiss')
   assert.deepEqual(await opened(), [])

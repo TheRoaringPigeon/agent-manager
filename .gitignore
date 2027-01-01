@@ -14,6 +14,7 @@ out/
 *.tsbuildinfo
 
 # Notes on the work in hand, kept on each computer
+/docs/tasks/
 /docs/CURRENT_TASK.md
 /docs/INSTALLER.md
 /docs/TECH_DEBT.md

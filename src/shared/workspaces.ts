@@ -10,13 +10,13 @@ export interface Workspace {
 const trimmed = (path: string) => path.replace(/[\\/]+$/, '') || path
 
 /** Windows paths ignore case and accept either slash, so `C:\Dev` and `c:/dev/` are one folder. */
-const keyFor = (path: string) => trimmed(path).replaceAll('/', '\\').toLowerCase()
+export const folderKey = (path: string) => trimmed(path).replaceAll('/', '\\').toLowerCase()
 
 /** One entry per folder, sorted by name; newest session first within each. */
 export function groupByFolder(sessions: readonly Session[]): Workspace[] {
   const groups = new Map<string, Workspace>()
   for (const session of sessions) {
-    const key = keyFor(session.cwd)
+    const key = folderKey(session.cwd)
     let group = groups.get(key)
     if (!group) {
       const path = trimmed(session.cwd)

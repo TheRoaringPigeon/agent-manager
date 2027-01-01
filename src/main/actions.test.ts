@@ -6,7 +6,7 @@ import { parseStartedId } from './parse'
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 
 const listed: Session = {
-  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, archived: false, isNew: false, waitingFor: null, startedAt: null, branch: null, model: null,
+  sessionId: 's', id: '0000000a', name: 'n', cwd: 'C:\\dev\\app', state: 'done', live: true, archived: false, isNew: false, waitingFor: null, startedAt: null, branch: null, model: null, hasConversation: true,
   subagents: [{ id: 'a1', parentId: null, type: 'Explore', description: 'd', state: 'working' }]
 }
 // The latest read failed, but folders from the last good one still count.
@@ -28,7 +28,9 @@ const ides = { list: () => [{ id: 'vscode', name: 'VS Code' }], open: vi.fn(asyn
 const terminal = { open: vi.fn(() => ({ ok: true as const })), end: vi.fn(), write: vi.fn(), resize: vi.fn(), close: vi.fn() }
 const refresh = vi.fn()
 const archive = { set: vi.fn() }
-const settings = { alerts: true, setAlerts: vi.fn() }
+const appearance = { palette: 'nord', animation: 'tide', rotate: true } as const
+const settings = { alerts: true, setAlerts: vi.fn(), appearance, setAppearance: vi.fn() }
+const onPalette = vi.fn()
 const onViewing = vi.fn()
 const onResume = vi.fn()
 const watcher = { latest: failed as Snapshot, sessions: [listed], refresh, setArchived: vi.fn(), start: vi.fn() }
@@ -42,7 +44,7 @@ beforeEach(() => {
   watcher.sessions = [listed]
   const add = ((channel: string, handler: Handler) => { handlers.set(channel, handler) }) as never
   addActions({ handle: add, on: add }, {
-    backend, archive, ides, settings, terminal, updates, watcher, onViewing, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
+    backend, archive, ides, settings, terminal, updates, watcher, onViewing, onPalette, onResume, chooseFolder: async () => 'C:\\dev\\chosen'
   })
 })
 
@@ -61,6 +63,20 @@ describe('actions', () => {
     expect(await call(CHANNELS.start, 'C:\\dev\\chosen')).toEqual({ ok: true, id: '0000000b' })
     expect(await call(CHANNELS.start, listed.cwd)).toMatchObject({ ok: true })
     expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('checks and saves how the app looks', () => {
+    expect(call(CHANNELS.appearanceGet)).toEqual(appearance)
+    for (const bad of [null, 'nord', {}, { palette: 'x' }]) expect(call(CHANNELS.appearanceSet, bad)).toMatchObject({ ok: false })
+    expect(settings.setAppearance).not.toHaveBeenCalled()
+    expect(call(CHANNELS.appearanceSet, { animation: 'tide', day: 'x' })).toEqual({ ok: true, appearance })
+    expect(settings.setAppearance).toHaveBeenCalledWith({ animation: 'tide' })
+    expect(onPalette).not.toHaveBeenCalled()
+    call(CHANNELS.appearanceSet, { palette: 'nord' })
+    expect(onPalette).toHaveBeenCalledWith('nord')
+    settings.setAppearance.mockImplementationOnce(() => { throw new Error('disk full') })
+    expect(call(CHANNELS.appearanceSet, { palette: 'dark' })).toEqual({ ok: false, detail: 'disk full' })
+    expect(onPalette).toHaveBeenCalledTimes(1)
   })
 
   it('checks and saves the choice about alerts', () => {

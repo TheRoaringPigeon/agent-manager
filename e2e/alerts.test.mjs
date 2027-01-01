@@ -154,7 +154,7 @@ await checkWindow(async ({ app, page, shot }) => {
     ipcMain.handle('alerts:set', () => ({ ok: false, detail: 'Test reason' }))
   })
   await alertSwitch.click()
-  await page.getByText('Could not save this. Test reason').waitFor()
+  await page.getByText('Could not turn alerts on. Test reason').waitFor()
   assert.equal(await alertSwitch.isChecked(), false)
   await shot('alerts-problem-narrow')
 })

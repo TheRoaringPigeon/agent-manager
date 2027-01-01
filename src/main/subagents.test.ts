@@ -1,9 +1,9 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nested } from '../shared/subagents'
-import { lastActive, lastReply, parseTranscript, projectsFolder, readDetails, readSubagentOutput, readSubagents, readTitle } from './subagents'
+import { lastActive, lastReply, parseTranscript, projectsFolder, readDetails, readSubagentOutput, readSubagents, readTitle, wasInterrupted } from './subagents'
 
 let projects: string
 let folder: string
@@ -43,6 +43,12 @@ it('knows when a session last wrote to its transcript', async () => {
   // Found at the first read after it appears.
   expect(await lastActive('s-1', projects)).toBe(1_000_000)
   utimesSync(path, 2_000, 2_000)
+  expect(await lastActive('s-1', projects)).toBe(2_000_000)
+  // Not even one read may take a transcript that was moved for a deleted one.
+  const moved = join(projects, 'other-project', 's-1.jsonl')
+  renameSync(path, moved)
+  expect(await lastActive('s-1', projects)).toBe(2_000_000)
+  renameSync(moved, path)
   expect(await lastActive('s-1', projects)).toBe(2_000_000)
   rmSync(path)
   expect(await lastActive('s-1', projects)).toBeNull()
@@ -85,6 +91,60 @@ describe('lastReply', () => {
   it('is null without a transcript', async () => {
     expect(await lastReply('s-1', projects)).toBeNull()
     expect(await lastReply('../s-1', projects)).toBeNull()
+  })
+})
+
+describe('wasInterrupted', () => {
+  const write = (...lines: object[]) =>
+    appendFileSync(join(projects, 'C--dev-app', 's-1.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join(''))
+  const user = (content: unknown, rest = {}) => ({ type: 'user', message: { role: 'user', content }, ...rest })
+  const block = (text: string) => [{ type: 'text', text }]
+  const reply = { type: 'assistant', message: { content: block('Hello') } }
+  const refused = user([{ type: 'tool_result', tool_use_id: 't', content: 'Rejected' }])
+
+  it('is true until something is said after the interruption', async () => {
+    write(user('Hi'), reply, refused)
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+    write(user(block('[Request interrupted by user for tool use]')))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    // What Claude writes by itself, also when it is stopped and resumed.
+    write({ type: 'system', content: 'user' }, { type: 'last-prompt', lastPrompt: '"user"' }, { type: 'ai-title', aiTitle: '"assistant"' })
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(user('Go on'))
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+    write(user('[Request interrupted by user]'))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(reply)
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+  })
+
+  it('goes only by the session itself, not by its subagents', async () => {
+    write(user(block('[Request interrupted by user]')), { ...reply, isSidechain: true })
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(reply, user(block('[Request interrupted by user]'), { isSidechain: true }))
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+  })
+
+  it('stays true after a command that Claude does not answer', async () => {
+    write(user(block('[Request interrupted by user]')))
+    write(user('<local-command-caveat>The command below was run directly</local-command-caveat>', { isMeta: true }))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(user('<command-name>/model</command-name>\n            <command-args>sonnet</command-args>'))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(user('<local-command-stdout>Set model to `Sonnet 5.6`</local-command-stdout>'))
+    expect(await wasInterrupted('s-1', projects)).toBe(true)
+    write(user('Go on'))
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+  })
+
+  it('takes only what the message starts with', async () => {
+    write(user('What does "[Request interrupted by user]" mean?'))
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+  })
+
+  it('is false without a transcript', async () => {
+    expect(await wasInterrupted('s-1', projects)).toBe(false)
+    expect(await wasInterrupted('../s-1', projects)).toBe(false)
   })
 })
 
