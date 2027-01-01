@@ -41,5 +41,11 @@ If this phase fails, revisit the stack before building more.
 - [ ] Colour palettes, and animations on the session cards that move while a session works. Another animation comes each day, unless the user chooses one. See "A new animation each day" in `docs/DECISIONS.md`
 - [x] CI: run every check on every PR, including tests against the real Claude CLI. It has its own plan in `docs/REAL_CLI_TESTS.md`
 
+## 7. Next
+Each item needs its details settled with the user before it is built.
+- [ ] Open in repository: open a session's project on the site that hosts it, such as GitHub or GitLab, the way "Open in IDE" opens its folder
+- [ ] Settings: a gear icon replaces the palette icon and opens a settings dialog. Colour palettes and animations become one section of it. What else goes in is still to be decided
+- [ ] Notification system: one consistent way to tell the user what happened inside the app, good or bad, such as snackbars or banners. Today each part shows its own messages, and an error can be out of view, as in issue #83
+
 ## Stretch
 - [ ] Phone access, with its own security design
