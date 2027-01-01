@@ -24,6 +24,11 @@ The real `claude.exe` in its own config folder, against a stand-in API.
 - With `cleanupPeriodDays` set to 1, Claude deleted older transcripts about 10 minutes after an interactive `claude` was opened and left open. The sessions stayed listed with the same ids. `claude attach` then opened an empty conversation, and **sent the first prompt again** if the session had been started with one. One started without a prompt sent nothing.
 - When the process of a waiting background session was ended, Claude started it again after 11 to 13 seconds and asked the model again. The session was `working` for as long as the model's new reply took, so a question that then comes back is a new one, and causes a new alert.
 
+## What a link test that failed at random found (xterm.js 6.0.0)
+
+- xterm.js looks for a link only when the mouse gets to another character. If the mouse leaves the terminal and comes back to the same character, the link there does not react.
+- It remembers for the whole line that there was no link, until the mouse has been on another line. So a link that is printed under a resting mouse may not react either.
+
 ## What typing right after a resume found (Claude Code 2.1.358, Windows)
 
 - When a stopped session is resumed with `claude attach`, its conversation shows after about half a second, but Claude goes on starting for up to about half a second more. What is typed meanwhile is kept, except that **one space can get lost**. Issue #57.
