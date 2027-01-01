@@ -1,8 +1,9 @@
 name: Release
 
 on:
+  # A merge into main makes a draft release, unless the version in package.json is already published.
   push:
-    tags: ['v*']
+    branches: [main]
   # A trial run that releases nothing, for changes to what makes the release.
   pull_request:
     # Those were tried on their way into development.
@@ -16,30 +17,57 @@ on:
 permissions:
   contents: read
 
+# What was pushed last is what gets released.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    runs-on: windows-2025
-    timeout-minutes: 30
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
     steps:
       # Actions are pinned to a commit, because a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Everything, so that the next step can see what is on main.
-          fetch-depth: 0
-      - name: The tag matches package.json and is on main
-        if: github.event_name == 'push'
-        shell: bash
+      - name: Is there a version to release?
+        id: version
         run: |
-          version="v$(node -p 'require("./package.json").version')"
-          if [ "$GITHUB_REF_NAME" != "$version" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version."
+          version=$(jq -r .version package.json)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a version that can be released: $version"
             exit 1
           fi
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::This commit is not on main."
+          if [ ! -s "docs/releases/$version.md" ]; then
+            echo "::error::docs/releases/$version.md is missing. It holds the release notes."
             exit 1
           fi
+          # This job cannot see drafts, so this finds only published releases.
+          published=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && grep -qxF "v$version" <<< "$published"; then
+            build=false
+            echo "::notice::$version is already published, so there is nothing to release. For a new release, raise the version in package.json."
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
@@ -93,6 +121,11 @@ jobs:
           } else {
             throw 'This is only for machines of GitHub, because it removes the installed app.'
           }
+      - name: Add the release notes
+        shell: bash
+        run: cp "docs/releases/$VERSION.md" release/notes.md
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer
@@ -100,12 +133,13 @@ jobs:
             release/*.exe
             release/*.exe.blockmap
             release/latest.yml
+            release/notes.md
           if-no-files-found: error
           retention-days: 7
 
   # Separate, so that no package from npm runs where the release can be written.
   draft:
-    needs: build
+    needs: [plan, build]
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -116,19 +150,34 @@ jobs:
         with:
           name: installer
           path: installer
-      # GitHub allows several drafts for one tag, and then the wrong installer could be published.
-      - name: The tag has no release yet
+      # Only those who can change the repo see a draft. Publishing it is a separate step, by hand, and creates the tag.
+      - name: Make the draft release
         run: |
-          existing=$(gh release list --limit 1000 --json tagName --jq '.[] | select(.tagName == env.GITHUB_REF_NAME) | .tagName')
-          if [ -n "$existing" ]; then
-            echo "::error::$GITHUB_REF_NAME already has a release. If it is a draft, delete it, then run this job again."
+          # Running an old run again must not bring back an older installer.
+          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on since this run started. Its newest run makes the release."
+            exit 1
+          fi
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == env.TAG) | "\(.draft) \(.id)"')
+          if grep -q '^false ' <<< "$releases"; then
+            echo "::error::$TAG is already published, and a published release is never replaced."
+            exit 1
+          fi
+          # Publishing would use this tag, whatever commit it is on.
+          tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -qxF "refs/tags/$TAG" <<< "$tags"; then
+            echo "::error::The tag $TAG already exists without a published release. Delete it, then run this job again."
+            exit 1
+          fi
+          # A draft of an earlier build is outdated, and GitHub allows several for one tag, so the wrong one could be published.
+          while read -r _ id; do
+            [ -z "$id" ] || gh api --method DELETE "repos/$GH_REPO/releases/$id"
+          done <<< "$releases"
+          if ! gh release create "$TAG" installer/*.exe installer/*.exe.blockmap installer/latest.yml --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file installer/notes.md; then
+            echo "::error::Could not make the draft. GitHub also refuses this if the workflow files on main differ from those on development."
             exit 1
           fi
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-      # Only those who can change the repo see a draft. Publishing it is a separate step, by hand.
-      - run: gh release create "$GITHUB_REF_NAME" installer/* --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.plan.outputs.version }}
